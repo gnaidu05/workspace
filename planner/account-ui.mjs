@@ -149,16 +149,16 @@ export function createAccount({ esc, toast, getState, reload, setDoc, clearDevic
   window.addEventListener('online', () => soon(0));
   window.addEventListener('storage', (e) => { if (e.key === META) { paint(); if (box.open && screen === 'account' && !readMeta()) box.close(); } });
 
-  api('me').then((r) => {
+  const ready = api('me').then((r) => {
     on = !!r.configured;
     const m = readMeta();
     if (r.status === 200 && m && r.user?.id !== m.user.id) writeMeta({ ...m, expired: true });
     paint();
     // The extension and the website share a sign-in, so signing in on either is enough.
-    if (r.user && !box.open && (m ? m.expired && r.user.id === m.user.id : inExtension)) entered(r);
+    if (r.user && !box.open && (m ? m.expired && r.user.id === m.user.id : inExtension)) return entered(r);
   });
   paint(); soon(0);
-  return { changed: () => {
+  return { ready, sync, changed: () => {
     const m = readMeta(); if (!m) return;
     if (status === 'idle' && !m.expired && dirty(m)) { status = 'saving'; paint(); } // never claim synced while an edit is waiting
     soon(1200);

@@ -74,13 +74,14 @@ Planmint is a personal planner: it lets the user save, view and be reminded of t
 - **activeTab:** Reads the title and address of the current page, only when the user clicks the Planmint button or its right-click menu, so the page can be saved as a task.
 - **alarms:** Checks once a minute for a meeting or task that is about to start, and ends the focus timer on time.
 - **contextMenus:** Adds the right-click items that save selected text, a link or a page as a task.
-- **notifications:** Shows reminders 10 minutes before a meeting or timed task, when focus time ends, and when something is saved.
+- **notifications:** Confirms when something is saved from a page, and shows a reminder if Planmint's own reminder window cannot open.
+- **offscreen:** Opens a hidden page for a moment to sync the user's saved plans, which only a page can read, so reminders are right with no Planmint page open.
 - **search:** Sends what the user types in the new tab's search box to their own default search engine.
 - **storage:** Keeps plans on the device so reminders and the toolbar count work with no page open.
 
 ### Host permission justification (planmint.vercel.app)
 
-Used only when the user chooses to create an account or sign in. The extension contacts planmint.vercel.app to sign the user in and to sync their planner between devices. No other site is accessed, and the planner works fully without signing in.
+Used for the user's Planmint account. A small script on planmint.vercel.app itself tells the extension when plans have synced there, so reminders are up to date. The extension contacts planmint.vercel.app to sign the user in and to sync their planner between devices. No other site is accessed, and the planner works fully without signing in.
 
 ### Remote code
 
@@ -112,4 +113,4 @@ https://planmint.vercel.app/privacy.html
 
 ## Tab: Test instructions
 
-No sign-in is needed. Install the extension and open a new tab: the planner appears with sample plans. On any website, click the Planmint button and choose Add this page to today, or select text and use the right-click menu. For a reminder, add a meeting that starts within 10 minutes. To test syncing, choose Sign in, then Create account, with any username and a password of at least 10 characters. No email is required. The same account works at https://planmint.vercel.app.
+No sign-in is needed. Install the extension and open a new tab: the planner appears with sample plans. On any website, click the Planmint button and choose Add this page to today, or select text and use the right-click menu. For a reminder, click Test in the popup, or add a meeting that starts within 10 minutes. To test syncing, choose Sign in, then Create account, with any username and a password of at least 10 characters. No email is required. The same account works at https://planmint.vercel.app.
