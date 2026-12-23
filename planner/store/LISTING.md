@@ -2,7 +2,7 @@
 
 Copy each part into the matching box at https://chrome.google.com/webstore/devconsole
 
-Upload first: `planmint-new-tab.zip` (in the `planner` folder). The name and short summary come from that file.
+Upload first: `planmint-new-tab.zip`, still zipped. The name and short summary come from that file.
 
 - **Name:** Planmint: tasks, reminders and new tab
 - **Summary:** Save any page as a task, get reminded before meetings, and see your day on every new tab. Plan less. Do more.
@@ -113,4 +113,4 @@ https://planmint.vercel.app/privacy.html
 
 ## Tab: Test instructions
 
-No sign-in is needed. Install the extension and open a new tab: the planner appears with sample plans. On any website, click the Planmint button and choose Add this page to today, or select text and use the right-click menu. For a reminder, click Test in the popup, or add a meeting that starts within 10 minutes. To test syncing, choose Sign in, then Create account, with any username and a password of at least 10 characters. No email is required. The same account works at https://planmint.vercel.app.
+No sign-in is needed. Install the extension and open a new tab: the start screen appears. Choose Open planner, at the top right, for the full planner. On any website, click the Planmint button and choose Add this page to today, or select text and use the right-click menu. For a reminder, click Test in the popup, or add a meeting that starts within 10 minutes. To test syncing, choose Sign in, then Create account, with any username and a password of at least 10 characters. No email is required. The same account works at https://planmint.vercel.app.
