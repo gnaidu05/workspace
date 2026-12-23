@@ -2,6 +2,7 @@ import * as L from './logic.mjs';
 import { createAccount } from './account-ui.mjs';
 import { inExtension, inbox, mirror } from './bridge.mjs';
 import { createHome } from './home.mjs';
+import { SOUNDS, createPlayer, readSound, writeSound } from './sounds.mjs';
 import { MANTRAS, QUOTES, pickFor } from './words.mjs';
 const { AREAS, REPEATS, ymd, toDate, addDays, toMin, fromMin } = L;
 
@@ -83,9 +84,10 @@ const VIEWS = [['day', 'Day', 'pending'], ['week', 'Week', 'ongoing'], ['month',
 const fromHash = () => { const h = location.hash.slice(1); return h === 'home' || VIEWS.some((v) => v[0] === h) ? h : inExtension ? 'home' : 'day'; };
 let view = fromHash();
 let cursor = today(), lastToday = cursor, filter = 'all', boardArea = '', fresh = '';
+const player = createPlayer(); let humming = false, letGo = null;
 let focus = null; // {id, end} while running, {id, left} while paused
 try { const f = JSON.parse(localStorage.getItem(KEY + '.focus')); if (f && state.items.some((i) => i.id === f.id) && (f.end > 0 || f.left > 0)) focus = f; } catch { /* none */ }
-const saveFocus = () => { try { focus ? localStorage.setItem(KEY + '.focus', JSON.stringify(focus)) : localStorage.removeItem(KEY + '.focus'); } catch { /* blocked */ } mirror(state, focus); };
+const saveFocus = () => { try { focus ? localStorage.setItem(KEY + '.focus', JSON.stringify(focus)) : localStorage.removeItem(KEY + '.focus'); } catch { /* blocked */ } mirror(state, focus); hum(); };
 
 const STATUS = { pending: 'Pending', ongoing: 'Ongoing', done: 'Done' };
 // One shape per status, used everywhere: circle = pending, square = ongoing, star = done.
@@ -155,7 +157,7 @@ function tickTimer(now) {
       focus = null; saveFocus(); notify('Focus time is up', t.title); commit(); return tickTimer(now);
     }
     label = `Focusing on ${t.title}`;
-    act = `<button class="btn small" data-act="focusPause">${focus.end ? 'Pause' : 'Resume'}</button><button class="btn small" data-act="focusStop">Stop</button>`;
+    act = `<button class="btn small" data-act="focusPause">${focus.end ? 'Pause' : 'Resume'}</button><button class="btn small" data-act="focusStop">Stop</button><button class="btn small" data-act="sounds">Sound</button>`;
   } else if (next && toDate(next.ds, next.item.time) - now < 864e5) {
     ms = toDate(next.ds, next.item.time) - now; label = `until ${next.item.title}`;
   } else label = next ? `Next: ${next.item.title}, ${short(next.ds)}` : 'No meetings coming up';
@@ -417,12 +419,12 @@ function openInstall() {
 }
 function openName() {
   $('#namer').innerHTML = `<form method="dialog"><button class="x shut" type="button" data-act="shut" aria-label="Close">&times;</button><h2><label for="myName">What should we call you?</label></h2><input id="myName" maxlength="40" autocomplete="given-name" placeholder="Your first name" value="${esc(state.me.name || '')}" autofocus><p class="muted">Used only to greet you. Leave it empty for no name.</p><div class="acts"><button class="btn dark">Save</button></div></form>`;
-  $('#namer form').onsubmit = () => { const name = $('#myName').value.trim(); state.me = name ? { name } : {}; commit(); };
+  $('#namer form').onsubmit = () => { const name = $('#myName').value.trim(); state.me = { ...state.me, name }; if (!name) delete state.me.name; commit(); };
   $('#namer').showModal();
 }
 function menu(open) {
   const m = $('#menu'); m.hidden = !open; $('#menuBtn').setAttribute('aria-expanded', open);
-  if (open) m.innerHTML = `<button data-act="home">Start screen</button><button data-act="name">Your name: ${esc(state.me.name || 'not set')}</button>${canExtend ? '<button data-act="install">Get the Chrome extension</button>' : ''}<button data-act="remind">${inExtension ? 'Reminders' : 'Meeting reminders'}: ${state.remind ? 'on' : 'off'}</button><button data-act="ics">Export to calendar (.ics)</button><button data-act="backup">Export backup</button><button data-act="restore">Import backup</button><p>Sign in to use the same plans on every device. Without an account they stay in this browser. Reminders appear 10 minutes before, ${inExtension ? 'even when Planmint is closed' : 'while this page is open'}. <a href="https://planmint.vercel.app/privacy.html" target="_blank" rel="noopener">Privacy</a></p>`;
+  if (open) m.innerHTML = `<button data-act="home">Start screen</button><button data-act="name">Your name: ${esc(state.me.name || 'not set')}</button>${canExtend ? '<button data-act="install">Get the Chrome extension</button>' : ''}<button data-act="remind">${inExtension ? 'Reminders' : 'Meeting reminders'}: ${state.remind ? 'on' : 'off'}</button><button data-act="sounds">Focus sounds</button><button data-act="ics">Export to calendar (.ics)</button><button data-act="backup">Export backup</button><button data-act="restore">Import backup</button><p>Sign in to use the same plans on every device. Without an account they stay in this browser. Reminders appear 10 minutes before, ${inExtension ? 'even when Planmint is closed' : 'while this page is open'}. <a href="https://planmint.vercel.app/privacy.html" target="_blank" rel="noopener">Privacy</a></p>`;
 }
 function download(name, text, type) {
   const u = URL.createObjectURL(new Blob([text], { type })), a = Object.assign(document.createElement('a'), { href: u, download: name });
@@ -462,7 +464,7 @@ const ACT = {
   undo: () => { const f = undoFn; undoFn = null; f?.(); },
   install: () => { menu(false); openInstall(); },
   copyExt: (d, el) => navigator.clipboard.writeText('chrome://extensions').then(() => { el.textContent = 'Copied'; setTimeout(() => { el.textContent = 'chrome://extensions'; }, 1500); }, () => getSelection().selectAllChildren(el)),
-  links: () => home.editLinks(), home: () => { menu(false); go('home'); }, planner: () => go('day', today()),
+  links: () => home.editLinks(), backdrop: () => home.pickBackdrop(), sounds: () => { menu(false); openSounds(); }, home: () => { menu(false); go('home'); }, planner: () => go('day', today()),
   name: () => { menu(false); openName(); }, search: openFinder, account: () => { menu(false); account.open(); }, menu: () => menu($('#menu').hidden),
   remind: async () => {
     menu(false);
@@ -481,7 +483,7 @@ document.addEventListener('click', (e) => {
   if (el) return ACT[el.dataset.act](el.dataset, el);
   const slot = e.target.closest('[data-slot]');
   if (slot) openNew({ kind: 'meeting', date: slot.dataset.slot, time: slotTime(slot, e.clientY) });
-  if (e.target.matches('dialog')) { const r = e.target.getBoundingClientRect(); if (['finder', 'account', 'namer', 'installer'].includes(e.target.id) && !e.target.querySelector('.code') && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) e.target.close(); }
+  if (e.target.matches('dialog')) { const r = e.target.getBoundingClientRect(); if (['finder', 'account', 'namer', 'installer', 'backdrop', 'soundbox', 'shortcuts'].includes(e.target.id) && !e.target.querySelector('.code') && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) e.target.close(); }
 });
 document.addEventListener('submit', (e) => {
   const k = e.target.dataset.form; if (!k) return;
@@ -568,6 +570,35 @@ account = createAccount({
   clearDevice: () => { state = { ...L.cleanState({}), remind: state.remind }; focus = null; saveFocus(); undoFn = null; $('#toast').classList.remove('on'); save(); render(); },
 });
 
+/* ---------- focus sounds ---------- */
+// In the extension the background worker plays them, so they go on while you work in other tabs.
+// Here on the website this tab plays, and a lock keeps two open tabs from playing at once.
+function hum() {
+  const { kind, volume } = readSound(), on = !inExtension && !!focus?.end && !!kind;
+  if (on && humming) return player.play(kind, volume);
+  if (on && !letGo) {
+    let go; const until = new Promise((r) => { go = r; }); letGo = go;
+    navigator.locks.request('planmint.sound', () => { if (letGo !== go) return; humming = true; hum(); return until; });
+  } else if (!on && letGo) { letGo(); letGo = null; humming = false; if (!$('#soundbox').open) player.stop(); }
+}
+function openSounds() {
+  const d = $('#soundbox'), s = readSound();
+  d.innerHTML = `<form method="dialog"><button class="x shut" type="button" data-act="shut" aria-label="Close">&times;</button><h2>Focus sounds</h2><p class="muted">Plays while the focus timer runs${inExtension ? ', even when you move to another tab' : ', as long as this tab stays open'}.</p>
+    <div class="sounds" role="group" aria-label="Sound"><button type="button" class="btn" data-sound="" aria-pressed="${!s.kind}">Off</button>${Object.entries(SOUNDS).map(([k, n]) => `<button type="button" class="btn" data-sound="${k}" aria-pressed="${s.kind === k}">${n}</button>`).join('')}</div>
+    <label class="fld">Volume<input type="range" id="vol" min="5" max="100" value="${Math.round(s.volume * 100)}"></label></form>`;
+  const set = (patch) => {
+    const next = { ...readSound(), ...patch }; writeSound(next); mirror(state, focus);
+    // A taste of the sound, unless the timer is already playing it.
+    if (next.kind && !focus?.end) player.play(next.kind, next.volume); else if (!next.kind || inExtension) player.stop();
+    hum();
+  };
+  d.onclick = (e) => { const b = e.target.closest('[data-sound]'); if (!b) return; set({ kind: b.dataset.sound }); d.querySelectorAll('[data-sound]').forEach((x) => x.setAttribute('aria-pressed', x === b)); };
+  $('#vol').oninput = (e) => set({ volume: e.target.value / 100 });
+  d.onclose = () => { if (inExtension || !humming) player.stop(); render(); };
+  d.showModal();
+}
+document.addEventListener('pointerdown', () => player.wake()); // browsers hold sound back until the page is used
+
 /* ---------- start screen ---------- */
 const home = createHome({
   $, esc, clock, link, toast, commit, getState: () => state, getFocus: () => focus,
@@ -590,5 +621,5 @@ window.addEventListener('storage', (e) => { if (e.key === KEY && e.newValue) { s
 window.addEventListener('focus', refresh); // the device may have changed time zone
 window.addEventListener('hashchange', () => { const v = fromHash(); if (v !== view) { view = v; render(); } });
 render();
-mirror(state, focus);
+mirror(state, focus); hum();
 inbox((items) => { state = load(); state.items.push(...items.filter((n) => !state.items.some((i) => i.id === n.id))); save(); refresh(); return !saveFailed; });

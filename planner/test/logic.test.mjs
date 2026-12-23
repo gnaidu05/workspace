@@ -101,7 +101,7 @@ test('the name is cleaned and merges between devices', () => {
 });
 test('the packed extension matches its source', () => {
   const root = new URL('../', import.meta.url), zip = readFileSync(new URL('planmint-new-tab.zip', root)); // stored uncompressed, so bytes can be compared
-  const files = ['app.mjs', 'logic.mjs', 'words.mjs', 'home.mjs', 'bridge.mjs', 'account-ui.mjs', 'styles.css', 'icon.svg', ...['extension', 'fonts'].flatMap((d) => readdirSync(new URL(`${d}/`, root)).map((f) => `${d}/${f}`))];
+  const files = ['app.mjs', 'logic.mjs', 'words.mjs', 'home.mjs', 'sounds.mjs', 'bridge.mjs', 'account-ui.mjs', 'styles.css', 'icon.svg', ...['extension', 'fonts'].flatMap((d) => readdirSync(new URL(`${d}/`, root)).map((f) => `${d}/${f}`))];
   for (const f of files) assert.ok(zip.includes(readFileSync(new URL(f, root))), `${f} changed: run test/pack-extension.py`);
 });
 test('saving from a web page', () => {
@@ -123,4 +123,18 @@ test('shortcuts sync, and only web addresses are kept', () => {
 test("tomorrow's focus is remembered and syncs", () => {
   const i = L.cleanItem({ title: 'Plan', date: T, main: true });
   assert.equal(L.cleanDoc({ items: [i] }).items[0].main, true); assert.equal(L.cleanItem({ title: 'x' }).main, false);
+});
+test('background choice syncs beside the name', () => {
+  const me = (m) => L.cleanDoc({ me: m }).me;
+  assert.deepEqual(me({ name: ' A ', scene: 'sea', sky: 0 }), { name: 'A', scene: 'sea', sky: 0 });
+  assert.deepEqual(me({ scene: 'constructor', sky: 9 }), {});
+  assert.deepEqual(L.mergeDocs({ me: { name: 'A' } , items: [], habits: [], goals: [], notes: {} }, L.cleanDoc({ me: { name: 'A', scene: 'sea' } }), L.cleanDoc({ me: { name: 'B' } })).me, { name: 'B', scene: 'sea' });
+});
+test('focus sounds: audible, never clipped, no jump where they loop', async () => {
+  const { SOUNDS, samples } = await import('../sounds.mjs');
+  for (const k of Object.keys(SOUNDS)) {
+    const a = samples(k, 8000), rms = Math.sqrt(a.reduce((s, v) => s + v * v, 0) / a.length), step = (i) => Math.abs(a[i] - a[(i + 1) % a.length]);
+    let worst = 0; for (let i = 0; i < a.length - 1; i++) worst = Math.max(worst, step(i));
+    assert.ok(a.every((v) => Math.abs(v) <= 0.96), k); assert.ok(rms > 0.03 && rms < 0.5, `${k} ${rms}`); assert.ok(step(a.length - 1) <= worst, k);
+  }
 });

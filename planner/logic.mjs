@@ -288,6 +288,11 @@ export function cleanItem(x) {
   };
 }
 // Accepts anything (an old save, someone's backup file) and returns a usable state.
+export const SCENES = ['hills', 'mountains', 'sea', 'arches', 'town', 'desert', 'garden'];
+const cleanMe = (m) => {
+  const name = str(m.name, 40).trim();
+  return { ...(name && { name }), ...(SCENES.includes(m.scene) && { scene: m.scene }), ...([0, 1, 2, 3, 4].includes(m.sky) && { sky: m.sky }) };
+};
 export function cleanState(x) {
   x = obj(x);
   return {
@@ -296,7 +301,7 @@ export function cleanState(x) {
     habits: arr(x.habits).map((h) => ({ id: safeId(h?.id), name: str(h?.name, 60).trim(), days: dayMap(h?.days), sample: !!h?.sample })).filter((h) => h.name),
     goals: arr(x.goals).map((g) => ({ id: safeId(g?.id), text: str(g?.text, 200).trim(), week: g?.week, done: !!g?.done, sample: !!g?.sample })).filter((g) => g.text && isDay(g.week)),
     notes: Object.fromEntries(Object.entries(obj(x.notes)).filter(([k, v]) => isDay(k) && typeof v === 'string' && v).map(([k, v]) => [k, v.slice(0, 20000)])),
-    me: str(obj(x.me).name, 40).trim() ? { name: str(x.me.name, 40).trim() } : {},
+    me: cleanMe(obj(x.me)),
     links: arr(x.links).map((l) => ({ id: safeId(l?.id), url: str(l?.url, 500), title: str(l?.title, 24).trim() })).filter((l) => l.title && /^https?:\/\/\S+$/i.test(l.url)).slice(0, 10),
     remind: !!x.remind,
   };

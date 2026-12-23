@@ -19,6 +19,7 @@ A CALM NEW TAB
 • The time, a greeting with your name, and one question: what is your main focus today?
 • In the evening, choose tomorrow's focus and it is waiting for you in the morning
 • A new landscape, mantra and quote each day, with a night sky after 7pm
+• Or choose your favourite landscape and colour, and keep it
 • Shortcuts to your favourite sites, and search with the search engine you already use
 • One click to your full planner
 
@@ -29,7 +30,7 @@ ON ANY PAGE
 
 NEVER MISS A MEETING
 • Reminders 10 minutes before, even when Planmint is closed
-• Join a meeting straight from the reminder
+• Join a meeting, finish a task or ask for 5 more minutes, straight from the reminder
 • The button shows how many tasks are left, then counts down to your next meeting
 
 SEE IT YOUR WAY
@@ -40,6 +41,7 @@ SEE IT YOUR WAY
 
 GET IT DONE
 • A 25-minute focus timer for the task you are on
+• Focus sounds that keep playing while you work in other tabs: rain, waves, a fireplace or soft noise
 • Habits, weekly goals and a notes box for each day
 • Every finished item adds a colourful shape to your page
 
@@ -76,7 +78,7 @@ Planmint is a personal planner: it lets the user save, view and be reminded of t
 - **alarms:** Checks once a minute for a meeting or task that is about to start, and ends the focus timer on time.
 - **contextMenus:** Adds the right-click items that save selected text, a link or a page as a task.
 - **notifications:** Confirms when something is saved from a page, and shows a reminder if Planmint's own reminder window cannot open.
-- **offscreen:** Opens a hidden page for a moment to sync the user's saved plans, which only a page can read, so reminders are right with no Planmint page open.
+- **offscreen:** Opens a hidden page for a moment to sync the user's saved plans, which only a page can read, so reminders are right with no Planmint page open. The same page plays the user's chosen focus sound while the focus timer runs. Sounds are generated on the device.
 - **search:** Sends what the user types in the new tab's search box to their own default search engine.
 - **storage:** Keeps plans on the device so reminders and the toolbar count work with no page open.
 

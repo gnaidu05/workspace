@@ -1,6 +1,7 @@
 // The start screen: one calm page with a clock, one focus, shortcuts and a new landscape each day.
 import * as L from './logic.mjs';
 import { inExtension } from './bridge.mjs';
+import { SOUNDS, readSound } from './sounds.mjs';
 import { MANTRAS, QUOTES, pickFor } from './words.mjs';
 
 const SKIES = ['#ffd262', '#ffb7d3', '#b3c8ff', '#a8e4cb', '#ffc6a6'];
@@ -22,12 +23,12 @@ const SCENES = [
 ];
 const NIGHTS = ['#2b2563', '#3d2459', '#1f3068', '#17404f', '#46274f'];
 const STARS = [[90, 210, 5], [210, 330, 4], [310, 150, 6], [420, 260, 3], [60, 420, 3], [380, 420, 4], [560, 130, 4], [900, 120, 3], [1010, 300, 5], [1090, 180, 4], [1370, 330, 5], [1300, 430, 3], [1060, 440, 4], [1400, 180, 3]];
-const landscape = (ds, dark) => {
-  const n = Math.abs(L.daysBetween('2026-01-01', ds));
+const landscape = (ds, dark, me = {}) => {
+  const n = Math.abs(L.daysBetween('2026-01-01', ds)), scene = me.scene ? L.SCENES.indexOf(me.scene) : n % SCENES.length, sky = me.sky ?? n % SKIES.length;
   // The sun, moon and stars hang from the top of the window, so no window shape can cut them off.
   const orb = `<svg class="orb" viewBox="0 0 100 100" aria-hidden="true"><g fill="var(--white)" stroke="var(--ink)" stroke-width="3.5" stroke-linejoin="round">${dark ? '<path d="M58 6a44 44 0 1 0 36 58A48 48 0 0 1 58 6z"/>' : '<circle cx="50" cy="50" r="46"/>'}</g></svg>`;
   const stars = dark ? `<svg class="stars" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><g fill="var(--yellow)">${STARS.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g></svg>` : '';
-  return [(dark ? NIGHTS : SKIES)[n % SKIES.length], `${stars}${orb}<svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g stroke="var(--ink)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">${SCENES[n % SCENES.length]}</g></svg>`];
+  return [(dark ? NIGHTS : SKIES)[sky], `${stars}${orb}<svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g stroke="var(--ink)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">${SCENES[scene]}</g></svg>`];
 };
 const COLORS = ['yellow', 'pink', 'blue', 'green', 'orange', 'purple'];
 
@@ -43,7 +44,7 @@ export function createHome({ $, esc, clock, link, getState, getFocus, commit, be
   // Redraws a part only when it differs, so typing and keyboard focus are never lost.
   const put = (id, html) => { if (was[id] !== html) { was[id] = html; $('#' + id).innerHTML = html; } };
   box.innerHTML = `<div id="hArt"></div><header><a class="brand" href=""><img src="icon.svg?3" alt="" width="36" height="36"><span>Planmint</span></a><nav id="hLinks" aria-label="Shortcuts"></nav><button class="btn small dark" data-act="planner" id="hOpen"></button></header>
-    <div class="mid"><div id="hFace" role="timer"></div><div id="hHello"></div><div id="hFocus"></div><div id="hNext"></div>${inExtension ? '<form id="hSearch" role="search"><label class="sr" for="hs">Search the web</label><input id="hs" type="search" placeholder="Search the web" autocomplete="off"></form>' : ''}</div><figure id="hQuote" class="quote" aria-label="Quote of the day"></figure>`;
+    <div class="mid"><div id="hFace" role="timer"></div><div id="hHello"></div><div id="hFocus"></div><div id="hNext"></div>${inExtension ? '<form id="hSearch" role="search"><label class="sr" for="hs">Search the web</label><input id="hs" type="search" placeholder="Search the web" autocomplete="off"></form>' : ''}</div><figure id="hQuote" class="quote" aria-label="Quote of the day"></figure><div id="hTools"></div>`;
   if (inExtension) $('#hSearch').onsubmit = (e) => { e.preventDefault(); const text = $('#hs').value.trim(); if (text) chrome.search.query({ text, disposition: 'CURRENT_TAB' }); };
   box.addEventListener('submit', (e) => {
     if (e.target.id !== 'hAsk') return;
@@ -55,7 +56,7 @@ export function createHome({ $, esc, clock, link, getState, getFocus, commit, be
   const real = () => getState().items.filter((i) => !i.sample);
   function render(now) {
     const s = getState(), t = L.ymd(now), zone = L.deviceZone(), focus = getFocus(), tasks = real().map((i) => L.localize(i, zone)).filter((i) => i.kind === 'task');
-    const hour = now.getHours(), dark = hour < 6 || hour >= 19, [sky, art] = landscape(t, dark); box.classList.toggle('night', dark); box.style.setProperty('--sky', sky); put('hArt', art);
+    const hour = now.getHours(), dark = hour < 6 || hour >= 19, [sky, art] = landscape(t, dark, s.me); box.classList.toggle('night', dark); box.style.setProperty('--sky', sky); put('hArt', art);
     put('hHello', `<h1>${L.greeting(now.getHours())}${s.me.name ? `, <button data-act="name">${esc(s.me.name)}</button>` : ''}</h1><p>${s.me.name ? `<span class="sr">Today's mantra: </span>${pickFor(MANTRAS, t)}` : '<button data-act="name">Add your name</button>'}</p>`);
     planning = hour >= 18;
     const picked = (ds) => tasks.filter((i) => i.main && i.status === 'pending' && i.date === ds).at(-1);
@@ -72,6 +73,8 @@ export function createHome({ $, esc, clock, link, getState, getFocus, commit, be
     put('hLinks', s.links.map((l, k) => `<a href="${esc(l.url)}" title="${esc(l.title)}"><i style="background:var(--${COLORS[k % 6]})">${esc([...l.title][0].toUpperCase())}</i><span>${esc(l.title)}</span></a>`).join('') + `<button data-act="links">${s.links.length ? 'Edit' : 'Add shortcuts'}</button>`);
     const [text, who, from] = pickFor(QUOTES, t);
     put('hQuote', `<blockquote>${esc(text)}</blockquote><figcaption><b>${esc(who)}</b>${from ? `, ${esc(from)}` : ''}</figcaption>`);
+    const { kind } = readSound();
+    put('hTools', `<button class="btn small" data-act="backdrop">Background</button><button class="btn small" data-act="sounds">${kind ? `Sound: ${SOUNDS[kind]}` : 'Focus sounds'}</button>`);
     tick(now);
   }
   function tick(now) {
@@ -94,5 +97,20 @@ export function createHome({ $, esc, clock, link, getState, getFocus, commit, be
     d.onclick = (e) => { const id = e.target.dataset?.dropLink; if (id) { const st = getState(); st.links = st.links.filter((l) => l.id !== id); commit(); editLinks(); } };
     if (!d.open) d.showModal(); else $('#lu')?.focus();
   }
-  return { render, tick, editLinks };
+  const NAMES = { hills: 'Hills', mountains: 'Mountains', sea: 'Sea', arches: 'Arches', town: 'Town', desert: 'Desert', garden: 'Garden' };
+  function pickBackdrop() {
+    const d = $('#backdrop'), { me } = getState(), dark = box.classList.contains('night'), skies = dark ? NIGHTS : SKIES, bg = skies[me.sky ?? 0];
+    d.innerHTML = `<form method="dialog"><button class="x shut" type="button" data-act="shut" aria-label="Close">&times;</button><h2>Background</h2>
+      <h3 id="bs">Landscape</h3><div class="scenes" role="group" aria-labelledby="bs"><button type="button" data-scene="" aria-pressed="${!me.scene}"><span class="surprise">?</span>New each day</button>${L.SCENES.map((k, n) => `<button type="button" data-scene="${k}" aria-pressed="${me.scene === k}"><svg viewBox="0 300 1440 600" preserveAspectRatio="xMidYMax slice" style="background:${bg}" aria-hidden="true"><g stroke="var(--ink)" stroke-width="12" stroke-linejoin="round">${SCENES[n]}</g></svg>${NAMES[k]}</button>`).join('')}</div>
+      <h3 id="bc">Colour</h3><div class="skies" role="group" aria-labelledby="bc"><button type="button" class="btn small" data-sky="" aria-pressed="${me.sky === undefined}">New each day</button>${skies.map((c, n) => `<button type="button" data-sky="${n}" aria-pressed="${me.sky === n}" aria-label="${['Yellow', 'Pink', 'Blue', 'Green', 'Peach'][n]}" style="background:${c}"></button>`).join('')}</div>
+      <p class="muted">Each colour has a dark version for the evening.</p></form>`;
+    d.onclick = (e) => {
+      const b = e.target.closest('[data-scene],[data-sky]'); if (!b) return;
+      const st = getState(), next = { ...st.me }, key = 'scene' in b.dataset ? 'scene' : 'sky', v = b.dataset[key];
+      if (v === '') delete next[key]; else next[key] = key === 'sky' ? +v : v;
+      st.me = next; commit(); pickBackdrop(); d.querySelector(`[data-${key}="${v}"]`).focus();
+    };
+    if (!d.open) d.showModal();
+  }
+  return { render, tick, editLinks, pickBackdrop };
 }

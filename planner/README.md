@@ -12,6 +12,7 @@ No build step. Without an account, plans stay in the visitor's browser (`localSt
 - `extension/`: the Chrome extension: this same planner on every new tab, a toolbar popup, right-click saving and background reminders. `planmint-new-tab.zip` is the packed copy, for download and for the Chrome Web Store; rebuild it with `python3 test/pack-extension.py`.
 - `store/`: text and pictures for the Chrome Web Store listing. `privacy.html` is the privacy policy it links to.
 - `home.mjs`: the start screen that a new tab opens on, with the daily landscape, one focus and shortcuts.
+- `sounds.mjs`: the focus sounds, calculated rather than recorded.
 - `bridge.mjs`: passes plans between the pages and the extension's background worker. Does nothing on the website.
 - `account-ui.mjs`: sign-in screens and background sync.
 - `server/account.mjs`, `api/[action].mjs`: accounts, sessions and sync. Tables are created on first use.
