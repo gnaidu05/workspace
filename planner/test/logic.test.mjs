@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as L from '../logic.mjs';
+import { MANTRAS, QUOTES, pickFor } from '../words.mjs';
 
 const T = '2026-12-23'; // a Wednesday
 const q = (s) => L.parseQuick(s, T);
@@ -80,4 +81,20 @@ test('calendar export', () => {
   assert.match(ics, /SUMMARY:A\\, b\\; c/);
   assert.match(ics.replace(/\r\n /g, ''), /BYDAY=MO,TU,WE,TH,FR/);
   assert.equal(ics.match(/BEGIN:VEVENT/g).length, 1);
+});
+test('greeting follows the hour', () => {
+  assert.deepEqual([3, 4, 11, 12, 16, 17, 23].map(L.greeting), ['Good evening', 'Good morning', 'Good morning', 'Good afternoon', 'Good afternoon', 'Good evening', 'Good evening']);
+});
+test('a new mantra and quote each day, none repeated until all are used', () => {
+  for (const list of [MANTRAS, QUOTES]) {
+    const seen = Array.from({ length: list.length }, (_, n) => pickFor(list, L.addDays('2025-12-20', n)));
+    assert.ok(seen.every(Boolean)); assert.equal(new Set(seen).size, list.length);
+    assert.equal(new Set(list.map(String)).size, list.length);
+  }
+});
+test('the name is cleaned and merges between devices', () => {
+  assert.deepEqual([L.cleanState({ me: { name: '  Asha ', x: 1 } }).me, L.cleanState({ me: 5 }).me, L.cleanState({}).me], [{ name: 'Asha' }, {}, {}]);
+  const d = (name) => L.cleanDoc({ me: { name } }), m = (b, x, y) => L.mergeDocs(d(b), d(x), d(y)).me.name;
+  assert.deepEqual([m('', '', 'A'), m('', 'A', ''), m('A', 'A', 'B'), m('A', '', 'A'), m('A', 'B', 'C')], ['A', 'A', 'B', undefined, 'B']);
+  assert.ok(!L.sameDoc(d('A'), d('B')) && L.sameDoc(d('A'), d('A')));
 });

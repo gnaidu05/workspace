@@ -215,7 +215,7 @@ dialog .seg{justify-self:start;position:relative}
 @media (max-width:640px){
   .wrap{padding:0 14px}.top .wrap{padding-bottom:18px}
   .art{width:78%;bottom:auto;height:190px;opacity:1}
-  .hero{margin:74px 0 18px;gap:16px}
+  .hero{margin:92px 0 18px;gap:16px}
   .timer{width:100%;padding:8px 18px 12px;box-shadow:4px 4px 0 var(--ink)}.timer b{font-size:34px}
   .dotgrid{display:none}.sample{flex-wrap:nowrap;font-size:14.5px}
   .step{margin-top:14px}
@@ -251,3 +251,14 @@ dialog h2{padding-right:52px}
 .brand span{display:grid;line-height:1.1}
 .brand small{font:500 13px/1.2 "DM Sans",sans-serif;letter-spacing:0;color:var(--muted);white-space:nowrap}
 @media (max-width:640px){.brand small{font-size:11.5px}}
+.hello{margin-bottom:18px}
+.hello p{font:700 clamp(21px,2.2vw,28px)/1.2 Bricolage,sans-serif;letter-spacing:-.015em;overflow-wrap:anywhere}
+.hello .mantra{margin-top:4px;font:450 17px/1.35 "DM Sans",sans-serif;letter-spacing:0;color:var(--muted)}
+.hello button{padding:0;border:0;background:none;font-weight:inherit;letter-spacing:inherit;text-align:left}
+.hello button:hover,.hello .ask{text-decoration:underline;text-decoration-thickness:2.5px;text-underline-offset:4px}
+.quote{margin:0 0 28px;padding:20px 22px;background:var(--yellow);border:3px solid var(--ink);border-radius:22px}
+.quote blockquote{margin:0;font:700 21px/1.25 Bricolage,sans-serif;letter-spacing:-.02em;text-wrap:balance}
+.quote figcaption{margin-top:10px;font-size:15px}
+#namer .muted{margin:10px 0 16px}
+@media (max-width:1020px){.side{display:contents}.quote{order:-1;margin-bottom:24px}}
+@media (max-width:640px){.quote{padding:14px 18px}.quote blockquote{font-size:18px}.quote figcaption{margin-top:6px;font-size:14px}}

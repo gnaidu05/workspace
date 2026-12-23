@@ -1,5 +1,6 @@
 import * as L from './logic.mjs';
 import { createAccount } from './account-ui.mjs';
+import { MANTRAS, QUOTES, pickFor } from './words.mjs';
 const { AREAS, REPEATS, ymd, toDate, addDays, toMin, fromMin } = L;
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -121,7 +122,7 @@ function headerHTML(now) {
   }[view];
   const sub = { week: `${fmt(wk[0], { month: 'long', day: 'numeric' })} to ${fmt(wk[6], sameMonth ? { day: 'numeric' } : { month: 'long', day: 'numeric' })}` }[view];
   const away = view === 'day' ? cursor !== t : view === 'week' ? !wk.includes(t) : view === 'month' ? cursor.slice(0, 7) !== t.slice(0, 7) : false;
-  $('#heading').innerHTML = `<h1>${main} <span class="mark">${mark}</span></h1>
+  $('#heading').innerHTML = `<div class="hello"><p>${L.greeting(now.getHours())}${state.me.name ? `, <button data-act="name" data-f="name" title="Change your name">${esc(state.me.name)}</button>` : '. <button class="ask" data-act="name" data-f="name">Add your name</button>'}</p><p class="mantra"><span class="sr">Today's mantra: </span>${pickFor(MANTRAS, t)}</p></div><h1>${main} <span class="mark">${mark}</span></h1>
     <div class="step">${unit ? `<button class="btn small" data-act="move" data-n="-1" data-f="prev" aria-label="Previous ${unit}">Back</button>
     <button class="btn small" data-act="move" data-n="1" data-f="next" aria-label="Next ${unit}">Next</button>` : ''}
     ${away ? '<button class="btn small yellow" data-act="today" data-f="today">Go to today</button>' : ''}${sub ? `<span class="muted">${sub}</span>` : ''}<span class="muted" title="Times are shown in this device&#39;s time zone, ${esc(zone())}">${clock(fromMin(now.getHours() * 60 + now.getMinutes()))} ${esc(zoneName(zone(), +now))}</span></div>`;
@@ -212,6 +213,10 @@ function rail(now) {
     }).join('')}</ul>`).join('') || '<p class="muted">No meetings in the next 7 days.</p>'}
     <button class="btn small" data-act="newMeeting" data-f="nm">New meeting</button></aside>`;
 }
+function quote(ds) {
+  const [text, who, from] = pickFor(QUOTES, ds);
+  return `<figure class="quote" aria-label="Quote of the day"><blockquote>${esc(text)}</blockquote><figcaption><b>${esc(who)}</b>${from ? `, ${esc(from)}` : ''}</figcaption></figure>`;
+}
 function dayView(now) {
   const t = today(), isToday = cursor === t, order = { ongoing: 0, pending: 1, done: 2 };
   const list = local().filter((i) => i.kind === 'task' && (i.date === cursor || (isToday && (i.status === 'ongoing' || L.isOverdue(i, t) || (i.status === 'done' && i.doneOn === t)))))
@@ -233,7 +238,7 @@ function dayView(now) {
       <section class="panel"><h2>Goals this week</h2><ul class="goals">${goals.map((g) => `<li><label><input type="checkbox" data-act="goal" data-id="${g.id}" data-f="g-${g.id}" ${g.done ? 'checked' : ''}><span>${esc(g.text)}</span></label><button class="x" data-act="delGoal" data-id="${g.id}" aria-label="Remove ${esc(g.text)}">&times;</button></li>`).join('') || '<li class="muted">Pick one to three things that matter most.</li>'}</ul>
         <form data-form="goal" class="mini"><input name="v" data-f="ng" maxlength="200" aria-label="New goal" placeholder="New goal" required><button class="btn small">Add</button></form></section>
       <section class="panel wide"><h2><label for="note">Notes for ${relDay(cursor).toLowerCase() === 'today' ? 'today' : relDay(cursor)}</label></h2><textarea id="note" data-ds="${cursor}" rows="4" maxlength="20000" placeholder="Anything you want to remember">${esc(state.notes[cursor] || '')}</textarea></section>
-    </div></div>${rail(now)}</div>`;
+    </div></div><div class="side">${quote(t)}${rail(now)}</div></div>`;
 }
 
 /* ---------- week ---------- */
@@ -383,9 +388,14 @@ function openFinder() {
   };
   $('#finder').showModal();
 }
+function openName() {
+  $('#namer').innerHTML = `<form method="dialog"><button class="x shut" type="button" data-act="shut" aria-label="Close">&times;</button><h2><label for="myName">What should we call you?</label></h2><input id="myName" maxlength="40" autocomplete="given-name" placeholder="Your first name" value="${esc(state.me.name || '')}" autofocus><p class="muted">Used only to greet you. Leave it empty for no name.</p><div class="acts"><button class="btn dark">Save</button></div></form>`;
+  $('#namer form').onsubmit = () => { const name = $('#myName').value.trim(); state.me = name ? { name } : {}; commit(); };
+  $('#namer').showModal();
+}
 function menu(open) {
   const m = $('#menu'); m.hidden = !open; $('#menuBtn').setAttribute('aria-expanded', open);
-  if (open) m.innerHTML = `<button data-act="remind">Meeting reminders: ${state.remind ? 'on' : 'off'}</button><button data-act="ics">Export to calendar (.ics)</button><button data-act="backup">Export backup</button><button data-act="restore">Import backup</button><p>Sign in to use the same plans on every device. Without an account they stay in this browser. Reminders appear 10 minutes before, while this page is open.</p>`;
+  if (open) m.innerHTML = `<button data-act="name">Your name: ${esc(state.me.name || 'not set')}</button><button data-act="remind">Meeting reminders: ${state.remind ? 'on' : 'off'}</button><button data-act="ics">Export to calendar (.ics)</button><button data-act="backup">Export backup</button><button data-act="restore">Import backup</button><p>Sign in to use the same plans on every device. Without an account they stay in this browser. Reminders appear 10 minutes before, while this page is open.</p>`;
 }
 function download(name, text, type) {
   const u = URL.createObjectURL(new Blob([text], { type })), a = Object.assign(document.createElement('a'), { href: u, download: name });
@@ -395,7 +405,7 @@ $('#file').onchange = async (e) => {
   const file = e.target.files[0]; e.target.value = ''; if (!file) return;
   let data; try { data = JSON.parse(await file.text()); } catch { data = null; }
   if (!Array.isArray(data?.items)) return toast('That file is not a Planmint backup. Choose the .json file you exported.');
-  const next = stamp(L.cleanState(data)); change(() => { state = next; }, `Imported ${next.items.length} plans`);
+  const next = stamp(L.cleanState(data)); if (!next.me.name) next.me = state.me; change(() => { state = next; }, `Imported ${next.items.length} plans`);
 };
 
 /* ---------- actions ---------- */
@@ -423,7 +433,7 @@ const ACT = {
   focusStop: () => { focus = null; saveFocus(); render(); },
   clearSamples: () => change(() => { for (const k of ['items', 'habits', 'goals']) state[k] = state[k].filter((x) => !x.sample); }, 'Samples cleared'),
   undo: () => { const f = undoFn; undoFn = null; f?.(); },
-  search: openFinder, account: () => { menu(false); account.open(); }, menu: () => menu($('#menu').hidden),
+  name: () => { menu(false); openName(); }, search: openFinder, account: () => { menu(false); account.open(); }, menu: () => menu($('#menu').hidden),
   remind: async () => {
     menu(false);
     if (!state.remind && 'Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
@@ -441,7 +451,7 @@ document.addEventListener('click', (e) => {
   if (el) return ACT[el.dataset.act](el.dataset, el);
   const slot = e.target.closest('[data-slot]');
   if (slot) openNew({ kind: 'meeting', date: slot.dataset.slot, time: slotTime(slot, e.clientY) });
-  if (e.target.matches('dialog')) { const r = e.target.getBoundingClientRect(); if (['finder', 'account'].includes(e.target.id) && !e.target.querySelector('.code') && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) e.target.close(); }
+  if (e.target.matches('dialog')) { const r = e.target.getBoundingClientRect(); if (['finder', 'account', 'namer'].includes(e.target.id) && !e.target.querySelector('.code') && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) e.target.close(); }
 });
 document.addEventListener('submit', (e) => {
   const k = e.target.dataset.form; if (!k) return;

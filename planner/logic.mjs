@@ -282,9 +282,12 @@ export function cleanState(x) {
     habits: arr(x.habits).map((h) => ({ id: safeId(h?.id), name: str(h?.name, 60).trim(), days: dayMap(h?.days), sample: !!h?.sample })).filter((h) => h.name),
     goals: arr(x.goals).map((g) => ({ id: safeId(g?.id), text: str(g?.text, 200).trim(), week: g?.week, done: !!g?.done, sample: !!g?.sample })).filter((g) => g.text && isDay(g.week)),
     notes: Object.fromEntries(Object.entries(obj(x.notes)).filter(([k, v]) => isDay(k) && typeof v === 'string' && v).map(([k, v]) => [k, v.slice(0, 20000)])),
+    me: str(obj(x.me).name, 40).trim() ? { name: str(x.me.name, 40).trim() } : {},
     remind: !!x.remind,
   };
 }
+
+export const greeting = (hour) => (hour >= 4 && hour < 12 ? 'Good morning' : hour >= 12 && hour < 17 ? 'Good afternoon' : 'Good evening');
 
 // Change a task's status. Finishing a repeating task queues the next one; undoing removes it.
 export function setStatus(items, id, status, today) {
@@ -338,18 +341,18 @@ export function mergeStates(base, mine, theirs) {
   const by = (l) => Object.fromEntries(l.map((x) => [x.id, x]));
   const list = (k) => Object.values(mergeMap(by(base[k]), by(mine[k]), by(theirs[k]), mergeRecord));
   return {
-    items: list('items'), habits: list('habits'), goals: list('goals'),
+    items: list('items'), habits: list('habits'), goals: list('goals'), me: mergeMap(base.me || {}, mine.me || {}, theirs.me || {}, (_, m, t) => m ?? t),
     notes: mergeMap(base.notes, mine.notes, theirs.notes, (_, m, t) => (m === undefined ? t : t === undefined || m.includes(t) ? m : t.includes(m) ? t : `${m}\n${t}`)),
   };
 }
 export const mergeDocs = (base, mine, theirs) => cleanDoc(mergeStates(base, mine, theirs));
 // The part of the state that belongs to the account: no samples, no per-device settings.
 export function cleanDoc(x) {
-  const { items, habits, goals, notes } = cleanState(x), real = (l) => l.filter((i) => !i.sample);
-  return { items: real(items), habits: real(habits), goals: real(goals), notes };
+  const { items, habits, goals, notes, me } = cleanState(x), real = (l) => l.filter((i) => !i.sample);
+  return { items: real(items), habits: real(habits), goals: real(goals), notes, me };
 }
 export const sameDoc = (a, b) => {
-  const flat = (d) => [...['items', 'habits', 'goals'].map((k) => d[k].map((x) => JSON.stringify(x.days ? { ...x, days: Object.keys(x.days).sort() } : x)).sort()), Object.entries(d.notes).sort()];
+  const flat = (d) => [...['items', 'habits', 'goals'].map((k) => d[k].map((x) => JSON.stringify(x.days ? { ...x, days: Object.keys(x.days).sort() } : x)).sort()), Object.entries(d.notes).sort(), d.me?.name || ''];
   return same(flat(a), flat(b));
 };
 
