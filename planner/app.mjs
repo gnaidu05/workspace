@@ -10,7 +10,7 @@ const short = (ds) => fmt(ds, { weekday: 'short', month: 'short', day: 'numeric'
 // Times follow the device: its time zone, and its 12 or 24 hour habit.
 const zone = L.deviceZone;
 const H12 = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12 !== false;
-const zoneName = (tz) => tz.split('/').pop().replace(/_/g, ' ');
+const { zoneName } = L;
 const local = () => state.items.map((i) => L.localize(i, zone()));
 const stamp = (s) => { const tz = zone(); return { ...s, items: s.items.map((i) => (i.time && !i.tz ? { ...i, tz } : i)) }; };
 const clock = (t) => { if (!H12) return t; const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}`; };
@@ -128,7 +128,8 @@ function headerHTML(now) {
   const day = view === 'day' ? cursor : t, done = doneOnDay(day, now);
   const dots = (x, y) => Array.from({ length: 24 }, (_, i) => `<circle cx="${x + (i % 6) * 20}" cy="${y + Math.floor(i / 6) * 20}" r="4"/>`).join('');
   $('#art').innerHTML = `<svg viewBox="0 0 720 300" preserveAspectRatio="xMaxYMax slice" role="img" aria-label="${done.length} finished ${day === t ? 'today' : 'that day'}, one shape for each">
-    <g fill="var(--ink)" opacity=".4" class="dotgrid">${dots(300, 40)}</g><g stroke="var(--ink)" stroke-width="3.500" stroke-linejoin="round">${done.slice(-SLOTS.length).map((i, n) => shape(i.id, color(i), n, i.id === fresh)).join('')}</g></svg>`;
+    <g fill="var(--ink)" opacity=".4" class="dotgrid">${dots(300, 40)}</g><g stroke="var(--ink)" stroke-width="3.500" stroke-linejoin="round">${done.slice(-SLOTS.length).map((i, n) => shape(i.id, color(i), n, i.id === fresh)).join('')}</g>
+    <g class="ghost">${SLOTS.slice(0, 3).map((_, n) => (n < done.length ? '' : shape('ghost' + n, 'paper', n))).join('')}</g></svg>`;
   fresh = '';
   $('#nav').innerHTML = VIEWS.map(([k, n, g], i) => `<button data-act="view" data-v="${k}" data-f="nav-${k}" ${view === k ? 'aria-current="page"' : ''}>${glyph(g)}<span>${n}</span><kbd aria-hidden="true">${i + 1}</kbd></button>`).join('');
 }

@@ -1,6 +1,6 @@
 // Accounts and sync. `query(text, params)` resolves to rows; everything else is plain Request in, Response out.
 import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto';
-import { cleanDoc } from '../logic.mjs';
+import { cleanDoc, credentialProblem } from '../logic.mjs';
 
 const COOKIE = '__Host-shapeday';
 const DAYS = 90;
@@ -57,9 +57,8 @@ export function createHandler(query) {
   const pub = (u) => ({ id: u.id, name: u.username });
   function credentials(b) {
     const username = text(b.username).trim().toLowerCase(), password = text(b.password);
-    if (!/^[a-z0-9][a-z0-9._@+-]{2,59}$/.test(username)) throw new Fail(400, 'Use a username of 3 to 60 letters, numbers, dots or dashes.');
-    if (password.length < 10) throw new Fail(400, 'Use a password of at least 10 characters.');
-    if (password.length > 200) throw new Fail(400, 'Use a password of at most 200 characters.');
+    const problem = credentialProblem(username, password);
+    if (problem) throw new Fail(400, problem);
     return { username, password };
   }
 

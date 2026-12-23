@@ -1,5 +1,5 @@
 // Sign-in screens and background sync. The app passes in how to read, replace and redraw its state.
-import { cleanDoc, mergeDocs, sameDoc } from './logic.mjs';
+import { cleanDoc, credentialProblem, mergeDocs, sameDoc } from './logic.mjs';
 
 const META = 'shapeday.sync';
 const ACTIVE = 30e3, IDLE = 15 * 60e3; // Checking less often when nobody is there lets the free database sleep.
@@ -119,6 +119,8 @@ export function createAccount({ esc, toast, getState, reload, setDoc, clearDevic
     if (screen === 'code') { recovery = ''; return box.close(); }
     const b = Object.fromEntries(new FormData(e.target)), go = e.target.querySelector('.acts button:not([type=button])'), held = readMeta();
     if (Object.values(b).some((v) => !v.trim())) return fail('Fill in every box.');
+    const problem = screen === 'signup' || screen === 'reset' ? credentialProblem(b.username, b.password) : '';
+    if (problem) return fail(problem);
     // Plans on this device belong to the account that is signed in here. Never pour them into a different one.
     if (screen !== 'remove' && held && b.username.trim().toLowerCase() !== held.user.name) return fail(`This device still holds plans from ${held.user.name}. Sign in as ${held.user.name}, then sign out, to switch accounts.`);
     busy = true; go.disabled = true; fail('');

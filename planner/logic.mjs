@@ -54,6 +54,9 @@ function zoneFormat(tz) {
   return zones.get(tz);
 }
 export const isZone = (tz) => typeof tz === 'string' && tz.length > 0 && tz.length < 64 && !!zoneFormat(tz);
+// Browsers still report some cities by names that have since changed.
+const RENAMED = { Calcutta: 'Kolkata', Saigon: 'Ho Chi Minh City', Katmandu: 'Kathmandu', Rangoon: 'Yangon', Kiev: 'Kyiv' };
+export const zoneName = (tz) => { const c = tz.split('/').pop().replace(/_/g, ' '); return RENAMED[c] || c; };
 export const deviceZone = () => new Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 export function wallAt(ms, tz) {
   const p = Object.fromEntries(zoneFormat(tz).formatToParts(ms).map((x) => [x.type, +x.value]));
@@ -342,6 +345,15 @@ export const sameDoc = (a, b) => {
   const flat = (d) => [...['items', 'habits', 'goals'].map((k) => d[k].map((x) => JSON.stringify(x.days ? { ...x, days: Object.keys(x.days).sort() } : x)).sort()), Object.entries(d.notes).sort()];
   return same(flat(a), flat(b));
 };
+
+/* ---------- accounts ---------- */
+// Checked in the form first, then again on the server. Returns what to fix, or ''.
+export function credentialProblem(username, password) {
+  if (!/^[a-z0-9][a-z0-9._@+-]{2,59}$/.test(username.trim().toLowerCase())) return 'Use a username of 3 to 60 letters, numbers, dots or dashes, with no spaces.';
+  if (password.length < 10) return 'Use a password of at least 10 characters.';
+  if (password.length > 200) return 'Use a password of at most 200 characters.';
+  return '';
+}
 
 /* ---------- calendar file ---------- */
 export function toICS(items, stamp = new Date(), zone = deviceZone()) {
