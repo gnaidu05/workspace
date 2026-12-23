@@ -301,7 +301,9 @@ body.athome>:is(.top,main){display:none}
 #hHello p{margin-top:4px;font-size:18px}
 #hFocus{width:100%;margin-top:14px}
 #hFocus label{display:block;font:700 24px/1.25 Bricolage,sans-serif}
-#hFocus label small{display:block;font:500 15px/1.4 "DM Sans",sans-serif;overflow-wrap:anywhere}
+#hFocus .last{display:flex;justify-content:center;gap:10px;margin-bottom:4px;font-size:16px}
+#hFocus .last span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#hFocus .last button{flex:none;padding:0 4px;border:0;background:none;font-weight:700;text-decoration:underline;text-underline-offset:3px}
 #hq{width:min(520px,100%);margin-top:10px;padding:10px 22px;border:var(--line);border-radius:99px;background:var(--white);font-size:20px;text-align:center}
 #hFocus .main{display:flex;align-items:center;justify-content:center;gap:14px}
 #hFocus .title{padding:0;border:0;background:none;font:750 clamp(24px,2.8vw,34px)/1.15 Bricolage,sans-serif;letter-spacing:-.02em;text-align:left;overflow-wrap:anywhere}
