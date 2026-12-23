@@ -1,4 +1,5 @@
 import * as L from './logic.mjs';
+import { createAccount } from './account-ui.mjs';
 const { AREAS, REPEATS, ymd, toDate, addDays, toMin, fromMin } = L;
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -6,7 +7,13 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const today = () => ymd(new Date());
 const fmt = (ds, o) => toDate(ds).toLocaleDateString('en-US', o);
 const short = (ds) => fmt(ds, { weekday: 'short', month: 'short', day: 'numeric' });
-const clock = (t) => { const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}`; };
+// Times follow the device: its time zone, and its 12 or 24 hour habit.
+const zone = L.deviceZone;
+const H12 = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12 !== false;
+const zoneName = (tz) => tz.split('/').pop().replace(/_/g, ' ');
+const local = () => state.items.map((i) => L.localize(i, zone()));
+const stamp = (s) => { const tz = zone(); return { ...s, items: s.items.map((i) => (i.time && !i.tz ? { ...i, tz } : i)) }; };
+const clock = (t) => { if (!H12) return t; const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}`; };
 const relDay = (ds) => ({ '-1': 'Yesterday', 0: 'Today', 1: 'Tomorrow' }[L.daysBetween(today(), ds)] || short(ds));
 const length = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}`);
 const color = (i) => AREAS[i.area].color;
@@ -14,12 +21,12 @@ const link = (p) => (/^https?:\/\/\S+$/i.test(p) ? p : '');
 
 /* ---------- saved state ---------- */
 const KEY = 'shapeday.v1';
-let state, saveFailed = false;
+let state, account = null, saveFailed = false;
 function load() {
   let raw = null;
   try { raw = localStorage.getItem(KEY); } catch { /* storage blocked */ }
-  if (raw === null) return samples();
-  try { return L.cleanState(JSON.parse(raw)); } catch {
+  if (raw === null) return stamp(samples());
+  try { return stamp(L.cleanState(JSON.parse(raw))); } catch {
     // Keep the unreadable copy so starting fresh does not destroy it.
     try { localStorage.setItem(KEY + '.damaged', raw); } catch { /* full */ }
     return L.cleanState({});
@@ -30,6 +37,7 @@ function save() {
     if (!saveFailed) toast('This browser is not saving changes. Export a backup from the menu to keep them.');
     saveFailed = true;
   }
+  account?.changed();
 }
 const commit = () => { save(); render(); };
 
@@ -100,7 +108,7 @@ function shape(id, col, n, isNew) {
 }
 function doneOnDay(ds, now) {
   return L.itemsOn(state.items, ds).filter((i) => i.kind === 'meeting' && L.statusOf(i, ds, now) === 'done')
-    .concat(state.items.filter((i) => i.kind === 'task' && i.status === 'done' && (i.doneOn || i.date) === ds));
+    .concat(local().filter((i) => i.kind === 'task' && i.status === 'done' && (i.doneOn || i.date) === ds));
 }
 function headerHTML(now) {
   const t = today(), wk = L.weekDays(cursor);
@@ -116,7 +124,7 @@ function headerHTML(now) {
   $('#heading').innerHTML = `<h1>${main} <span class="mark">${mark}</span></h1>
     <div class="step">${unit ? `<button class="btn small" data-act="move" data-n="-1" data-f="prev" aria-label="Previous ${unit}">Back</button>
     <button class="btn small" data-act="move" data-n="1" data-f="next" aria-label="Next ${unit}">Next</button>` : ''}
-    ${away ? '<button class="btn small yellow" data-act="today" data-f="today">Go to today</button>' : ''}${sub ? `<span class="muted">${sub}</span>` : ''}</div>`;
+    ${away ? '<button class="btn small yellow" data-act="today" data-f="today">Go to today</button>' : ''}${sub ? `<span class="muted">${sub}</span>` : ''}<span class="muted" title="Times are shown in this device&#39;s time zone, ${esc(zone())}">${clock(fromMin(now.getHours() * 60 + now.getMinutes()))} in ${esc(zoneName(zone()))}</span></div>`;
   const day = view === 'day' ? cursor : t, done = doneOnDay(day, now);
   const dots = (x, y) => Array.from({ length: 24 }, (_, i) => `<circle cx="${x + (i % 6) * 20}" cy="${y + Math.floor(i / 6) * 20}" r="4"/>`).join('');
   $('#art').innerHTML = `<svg viewBox="0 0 720 300" preserveAspectRatio="xMaxYMax slice" role="img" aria-label="${done.length} finished ${day === t ? 'today' : 'that day'}, one shape for each">
@@ -181,7 +189,7 @@ function banner(now) {
   const t = today();
   const live = L.itemsOn(state.items, t).find((i) => i.kind === 'meeting' && L.statusOf(i, t, now) === 'ongoing');
   const going = state.items.find((i) => i.id === focus?.id) || state.items.find((i) => i.kind === 'task' && i.status === 'ongoing');
-  const next = state.items.filter((i) => i.kind === 'task' && i.status === 'pending' && i.date && i.date <= t).sort((a, b) => b.important - a.important || a.date.localeCompare(b.date))[0];
+  const next = local().filter((i) => i.kind === 'task' && i.status === 'pending' && i.date && i.date <= t).sort((a, b) => b.important - a.important || a.date.localeCompare(b.date))[0];
   const wrap = (k, a, title, c, b) => `<section class="banner ${k}" aria-label="Right now">${glyph(k === 'live' ? 'tri' : 'ongoing')}<div><p>${a}</p><h2>${title}</h2><p>${c}</p></div><div class="acts">${b}</div></section>`;
   if (live) {
     const left = Math.ceil((toDate(t, live.time).getTime() + live.dur * 6e4 - now) / 6e4);
@@ -205,7 +213,7 @@ function rail(now) {
 }
 function dayView(now) {
   const t = today(), isToday = cursor === t, order = { ongoing: 0, pending: 1, done: 2 };
-  const list = state.items.filter((i) => i.kind === 'task' && (i.date === cursor || (isToday && (i.status === 'ongoing' || L.isOverdue(i, t) || (i.status === 'done' && i.doneOn === t)))))
+  const list = local().filter((i) => i.kind === 'task' && (i.date === cursor || (isToday && (i.status === 'ongoing' || L.isOverdue(i, t) || (i.status === 'done' && i.doneOn === t)))))
     .sort((a, b) => order[a.status] - order[b.status] || L.isOverdue(b, t) - L.isOverdue(a, t) || b.important - a.important || (a.time || '99').localeCompare(b.time || '99'));
   const shown = list.filter((i) => filter === 'all' || i.status === filter);
   const late = isToday ? list.filter((i) => L.isOverdue(i, t)).length : 0;
@@ -239,7 +247,7 @@ function weekView(now) {
   return `<p class="hint"><span class="mouse">Drag to reschedule. Click an empty slot to add a meeting.</span><span class="touch">Tap a plan to move or edit it. Tap an empty slot to add a meeting.</span></p><div class="week" tabindex="0" role="region" aria-label="Week calendar"><div class="wgrid">
     <div class="corner"></div>${days.map(({ ds }) => `<button class="dayhead ${ds === t ? 'is' : ''}" data-act="openDay" data-ds="${ds}" data-f="d-${ds}">${fmt(ds, { weekday: 'short' })} <b>${+ds.slice(8)}</b></button>`).join('')}
     <div class="corner lab">Any time</div>${days.map(({ ds, list }) => `<div class="anytime" data-drop="${ds}">${list.filter((i) => !i.time).map((i) => chip(i, ds)).join('')}</div>`).join('')}
-    <div class="hours" style="height:${(b - a) * HOUR}px">${Array.from({ length: b - a }, (_, n) => `<span style="top:${n * HOUR}px">${(n + a) % 12 || 12}${n + a < 12 ? 'am' : 'pm'}</span>`).join('')}</div>
+    <div class="hours" style="height:${(b - a) * HOUR}px">${Array.from({ length: b - a }, (_, n) => `<span style="top:${n * HOUR}px">${H12 ? `${(n + a) % 12 || 12}${n + a < 12 ? 'am' : 'pm'}` : fromMin((n + a) * 60)}</span>`).join('')}</div>
     ${days.map(({ ds, list }) => `<div class="daycol ${ds === t ? 'is' : ''}" data-drop="${ds}" data-slot="${ds}" style="height:${(b - a) * HOUR}px;--h:${HOUR}px">${L.layoutLanes(list.filter((i) => i.time).map((i) => { const s = toMin(i.time); return { i, start: s, end: Math.min(b * 60, s + Math.max(i.dur, 30)) }; })).map((k) => chip(k.i, ds, `top:${y(k.start) + 1}px;height:${y(k.end) - y(k.start) - 2}px;left:${(k.lane / k.lanes) * 100}%;width:${100 / k.lanes}%`, k.end - k.start < 60)).join('')}${ds === t && now.getHours() >= a && now.getHours() < b ? `<i class="nowline" style="top:${y(now.getHours() * 60 + now.getMinutes())}px"></i>` : ''}</div>`).join('')}
   </div></div>`;
 }
@@ -258,14 +266,14 @@ function monthView(now) {
 /* ---------- board ---------- */
 function boardView(now) {
   const t = today(), from = addDays(t, -7), cols = { pending: [], ongoing: [], done: [] };
-  for (const i of state.items) {
+  for (const i of local()) {
     if (boardArea && i.area !== boardArea) continue;
     if (i.kind === 'task') { if (i.status !== 'done' || (i.doneOn || i.date) >= from) cols[i.status].push({ i, ds: i.date }); continue; }
     // A meeting appears once: live now, else its next time, else when it last ended.
-    let ds = L.occursOn(i, t) && L.statusOf(i, t, now) !== 'done' ? t : L.nextOccurrence(i, addDays(t, -1));
-    if (ds === t && L.statusOf(i, t, now) === 'done') ds = L.nextOccurrence(i, t) || t;
-    ds ||= i.date;
-    if (ds >= from) cols[L.statusOf(i, ds, now)].push({ i, ds });
+    let hit = null;
+    for (let n = 0; n < 62 && !hit; n++) { const ds = addDays(t, n), x = L.itemsOn([i], ds)[0]; if (x && L.statusOf(x, ds, now) !== 'done') hit = { i: x, ds }; }
+    if (!hit) { const x = L.firstLocal(i, zone()); hit = { i: x, ds: x.date }; }
+    if (hit.ds >= from) cols[L.statusOf(hit.i, hit.ds, now)].push(hit);
   }
   const key = (x) => (x.ds || '9999') + (x.i.time || '99');
   cols.pending.sort((a, b) => key(a).localeCompare(key(b))); cols.ongoing.sort((a, b) => key(a).localeCompare(key(b)));
@@ -303,7 +311,9 @@ function toast(msg, undo) {
 }
 function change(fn, msg) { // every edit that can lose something goes through here, so it can be undone
   const before = structuredClone(state); fn(); commit();
-  if (msg) toast(msg, () => { state = before; commit(); toast('Undone'); });
+  const after = structuredClone(state);
+  // Reverse only this edit, so anything that synced in since then stays.
+  if (msg) toast(msg, () => { state = { ...state, ...L.mergeStates(after, before, state) }; commit(); toast('Undone'); });
 }
 function notify(title, body) {
   toast(`${title}: ${body}`);
@@ -319,13 +329,15 @@ function status(id, s) {
 /* ---------- editor ---------- */
 let editing = null;
 function openEditor(item, ds) {
-  editing = { item, ds: ds || item.date, isNew: !state.items.some((i) => i.id === item.id) };
-  const i = item, opt = (o, v) => Object.entries(o).map(([k, n]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${n.name || n}</option>`).join('');
+  editing = { item, ds: ds || item.date, isNew: !byId(item.id) };
+  const away = item.time && item.tz && item.tz !== zone();
+  const i = editing.shown = item.date ? L.firstLocal(item, zone()) : item, opt = (o, v) => Object.entries(o).map(([k, n]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${n.name || n}</option>`).join('');
   const series = i.kind === 'meeting' && i.repeat !== 'none' && !editing.isNew;
   $('#editor').innerHTML = `<form id="ed" method="dialog" novalidate><h2>${editing.isNew ? 'New' : 'Edit'} <span id="kindWord">${i.kind}</span></h2>
     <div class="seg" role="radiogroup" aria-label="Type">${['task', 'meeting'].map((k) => `<label><input type="radio" name="kind" value="${k}" ${i.kind === k ? 'checked' : ''}><span>${k === 'task' ? 'Task' : 'Meeting'}</span></label>`).join('')}</div>
     <label class="fld">Title<input name="title" maxlength="200" value="${esc(i.title)}" autofocus></label>
     <div class="row"><label class="fld">Date<input type="date" name="date" value="${i.date}"></label><label class="fld">Time<input type="time" name="time" value="${i.time}"></label><label class="fld">Minutes<input type="number" name="dur" min="5" max="1440" step="5" value="${i.dur}"></label></div>
+    ${away ? `<p class="muted">Set for ${clock(item.time)} in ${esc(zoneName(item.tz))}. Shown here in ${esc(zoneName(zone()))} time.</p>` : ''}
     <div class="row"><label class="fld">Area<select name="area">${opt(AREAS, i.area)}</select></label><label class="fld">Repeat<select name="repeat">${opt(REPEATS, i.repeat)}</select></label><label class="fld only-task">Status<select name="status">${opt(STATUS, i.status)}</select></label></div>
     <label class="fld only-meeting">Place or link<input name="place" maxlength="500" value="${esc(i.place)}"></label>
     <label class="fld only-task">Steps, one per line<textarea name="steps" rows="3">${esc(i.steps.map((s) => s.text).join('\n'))}</textarea></label>
@@ -346,13 +358,17 @@ function saveEditor(f) {
   if (d.kind === 'meeting' && !d.time) return fail('Pick a time for this meeting.', 'time');
   if (d.repeat !== 'none' && !d.date) return fail('Pick a date for the first one.', 'date');
   const old = [...i.steps], steps = d.steps.split('\n').map((s) => s.trim()).filter(Boolean).map((text) => { const k = old.findIndex((s) => s.text === text); return k < 0 ? { text, done: false } : old.splice(k, 1)[0]; });
-  const next = L.cleanItem({ ...i, ...d, important: 'important' in d, steps, status: i.status, sample: false });
+  // Untouched times keep the zone they were set in; a new time belongs to this device's zone.
+  const { shown } = editing, tz = zone(), moved = d.date !== shown.date || d.time !== shown.time;
+  const when = moved ? { date: d.date, time: d.time, tz, skip: i.skip.map((s) => L.shift(i, s, tz).date) } : { date: i.date, time: i.time, tz: i.tz };
+  const next = L.cleanItem({ ...i, ...d, important: 'important' in d, steps, status: i.status, sample: false, ...when });
+  const now = byId(i.id), saved = now ? L.mergeRecord(i, next, now) : next; // keep edits that synced in while this was open
   $('#editor').close();
-  if (editing.isNew) state.items.push(next); else state.items = state.items.map((x) => (x.id === i.id ? next : x));
+  if (now) state.items = state.items.map((x) => (x.id === i.id ? saved : x)); else state.items.push(saved);
   if (next.kind === 'task' && d.status !== i.status) { state.items = L.setStatus(state.items, i.id, d.status, today()); if (d.status === 'done') fresh = i.id; }
   commit(); toast(`Saved: ${next.title}`);
 }
-const blank = (o) => L.cleanItem({ title: 'x', dur: 30, area: 'work', ...o });
+const blank = (o) => L.cleanItem({ title: 'x', dur: 30, area: 'work', tz: zone(), ...o });
 const openNew = (o) => openEditor({ ...blank(o), title: '' });
 
 /* ---------- search, menu, files ---------- */
@@ -361,14 +377,14 @@ function openFinder() {
   $('#finder form').addEventListener('submit', (e) => { if (e.submitter?.matches(':focus') === false) e.preventDefault(); });
   $('#fq').oninput = () => {
     const q = $('#fq').value.trim().toLowerCase(), now = new Date();
-    const hit = q ? state.items.filter((i) => [i.title, i.place, i.notes, AREAS[i.area].name, ...i.steps.map((s) => s.text)].join('\n').toLowerCase().includes(q)).sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 30) : [];
+    const hit = q ? state.items.map((i) => (i.date ? L.firstLocal(i, zone()) : i)).filter((i) => [i.title, i.place, i.notes, AREAS[i.area].name, ...i.steps.map((s) => s.text)].join('\n').toLowerCase().includes(q)).sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 30) : [];
     $('#hits').innerHTML = hit.map((i) => `<li class="card">${glyph(L.statusOf(i, i.date, now))}<div class="body"><button type="button" class="title" data-act="edit" data-id="${i.id}" data-ds="${i.date}">${esc(i.title)}</button>${meta(i, 'show')}</div></li>`).join('') || (q ? '<li class="muted">No matches. Try a shorter word.</li>' : '');
   };
   $('#finder').showModal();
 }
 function menu(open) {
   const m = $('#menu'); m.hidden = !open; $('#menuBtn').setAttribute('aria-expanded', open);
-  if (open) m.innerHTML = `<button data-act="remind">Meeting reminders: ${state.remind ? 'on' : 'off'}</button><button data-act="ics">Export to calendar (.ics)</button><button data-act="backup">Export backup</button><button data-act="restore">Import backup</button><p>Plans are saved in this browser only. Use a backup to move them to another device. Reminders appear 10 minutes before, while this page is open.</p>`;
+  if (open) m.innerHTML = `<button data-act="remind">Meeting reminders: ${state.remind ? 'on' : 'off'}</button><button data-act="ics">Export to calendar (.ics)</button><button data-act="backup">Export backup</button><button data-act="restore">Import backup</button><p>Sign in to use the same plans on every device. Without an account they stay in this browser. Reminders appear 10 minutes before, while this page is open.</p>`;
 }
 function download(name, text, type) {
   const u = URL.createObjectURL(new Blob([text], { type })), a = Object.assign(document.createElement('a'), { href: u, download: name });
@@ -378,7 +394,7 @@ $('#file').onchange = async (e) => {
   const file = e.target.files[0]; e.target.value = ''; if (!file) return;
   let data; try { data = JSON.parse(await file.text()); } catch { data = null; }
   if (!Array.isArray(data?.items)) return toast('That file is not a Shapeday backup. Choose the .json file you exported.');
-  const next = L.cleanState(data); change(() => { state = next; }, `Imported ${next.items.length} plans`);
+  const next = stamp(L.cleanState(data)); change(() => { state = next; }, `Imported ${next.items.length} plans`);
 };
 
 /* ---------- actions ---------- */
@@ -393,9 +409,9 @@ const ACT = {
   newMeeting: () => openNew({ kind: 'meeting', date: cursor, time: fromMin(Math.min(1380, (new Date().getHours() + 1) * 60)) }),
   closeEd: () => $('#editor').close(),
   del: () => { const { item } = editing; $('#editor').close(); change(() => { state.items = state.items.filter((i) => i.id !== item.id); }, `Deleted: ${item.title}`); },
-  skip: () => { const { item, ds } = editing; $('#editor').close(); change(() => { state.items = state.items.map((i) => (i.id === item.id ? { ...i, skip: [...i.skip, ds] } : i)); }, `Skipped ${item.title} on ${short(ds)}`); },
+  skip: () => { const { item, ds } = editing, occ = L.itemsOn([item], ds)[0]?.occ || ds; $('#editor').close(); change(() => { state.items = state.items.map((i) => (i.id === item.id ? { ...i, skip: [...i.skip, occ] } : i)); }, `Skipped ${item.title} on ${short(ds)}`); },
   stepDone: (d, el) => { state.items = state.items.map((i) => (i.id === d.id ? { ...i, steps: i.steps.map((s, k) => (k === +d.k ? { ...s, done: el.checked } : s)) } : i)); commit(); },
-  sweep: () => { const t = today(); change(() => { state.items = state.items.map((i) => (L.isOverdue(i, t) ? { ...i, date: t } : i)); }, 'Moved to today'); },
+  sweep: () => { const t = today(); change(() => { state.items = state.items.map((i) => { const l = L.localize(i, zone()); return L.isOverdue(l, t) ? { ...i, date: t, time: l.time, tz: l.time && zone() } : i; }); }, 'Moved to today'); },
   habit: (d) => { state.habits = state.habits.map((h) => { if (h.id !== d.id) return h; const days = { ...h.days }; days[d.ds] ? delete days[d.ds] : (days[d.ds] = true); return { ...h, days }; }); commit(); },
   delHabit: (d) => change(() => { state.habits = state.habits.filter((h) => h.id !== d.id); }, 'Habit removed'),
   goal: (d, el) => { state.goals = state.goals.map((g) => (g.id === d.id ? { ...g, done: el.checked } : g)); commit(); },
@@ -405,7 +421,7 @@ const ACT = {
   focusStop: () => { focus = null; saveFocus(); render(); },
   clearSamples: () => change(() => { for (const k of ['items', 'habits', 'goals']) state[k] = state[k].filter((x) => !x.sample); }, 'Samples cleared'),
   undo: () => { const f = undoFn; undoFn = null; f?.(); },
-  search: openFinder, menu: () => menu($('#menu').hidden),
+  search: openFinder, account: () => { menu(false); account.open(); }, menu: () => menu($('#menu').hidden),
   remind: async () => {
     menu(false);
     if (!state.remind && 'Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
@@ -463,7 +479,7 @@ $('#quick').onsubmit = (e) => {
   const r = quick();
   // Not enough to save yet: finish it in the editor instead of guessing.
   if (!r.title || (r.kind === 'meeting' && (!r.time || !r.date))) openEditor({ ...blank({ ...r, title: 'x' }), kind: r.kind, title: r.title });
-  else { const i = L.cleanItem(r); change(() => state.items.push(i), `Added: ${i.title}, ${i.date ? relDay(i.date).replace(/^(Today|Tomorrow)$/, (w) => w.toLowerCase()) : 'no date'}`); }
+  else { const i = L.cleanItem({ ...r, tz: zone() }); change(() => state.items.push(i), `Added: ${i.title}, ${i.date ? relDay(i.date).replace(/^(Today|Tomorrow)$/, (w) => w.toLowerCase()) : 'no date'}`); }
   $('#q').value = ''; preview();
 };
 
@@ -479,13 +495,28 @@ document.addEventListener('dragover', (e) => { const t = target(e); document.que
 document.addEventListener('dragend', () => { dragging = null; document.body.classList.remove('dragging'); document.querySelectorAll('.over').forEach((x) => x.classList.remove('over')); });
 document.addEventListener('drop', (e) => {
   const t = target(e); if (!t) return; e.preventDefault();
-  const { id, off, timed } = dragging, i = byId(id); dragging = null; document.body.classList.remove('dragging'); if (!i) return;
+  const { id, off, timed } = dragging, i = local().find((x) => x.id === id); dragging = null; document.body.classList.remove('dragging'); if (!i) return;
   if (t.dataset.status) return status(id, t.dataset.status);
-  const patch = { date: t.dataset.drop };
+  const patch = { date: t.dataset.drop, time: i.time };
   if (t.dataset.slot) patch.time = slotTime(t, e.clientY, timed ? off : 0);
   else if (t.classList.contains('anytime')) { if (i.kind === 'meeting') return toast('A meeting needs a time. Drop it on an hour instead.'); patch.time = ''; }
-  if (patch.date === i.date && (patch.time ?? i.time) === i.time) return render();
+  if (patch.date === i.date && patch.time === i.time) return render();
+  patch.tz = patch.time && zone();
   change(() => { state.items = state.items.map((x) => (x.id === id ? { ...x, ...patch, sample: false } : x)); }, `Moved ${i.title} to ${short(patch.date)}${patch.time ? `, ${clock(patch.time)}` : ''}`);
+});
+
+/* ---------- account ---------- */
+const typing = () => !!document.activeElement?.closest('#view input:not([type=checkbox]), #view textarea');
+function setDoc(doc) { // plans arriving from the account
+  state = stamp({ ...state, ...doc }); save();
+  const n = $('#note');
+  if (n && n === document.activeElement) { const v = state.notes[n.dataset.ds] || ''; if (n.value !== v) { const at = n.selectionStart; n.value = v; n.setSelectionRange(at, at); } }
+  if (!dragging && !typing()) render();
+}
+account = createAccount({
+  esc, toast, setDoc, getState: () => state, storageOk: () => !saveFailed,
+  reload: () => { let raw = null; try { raw = localStorage.getItem(KEY); } catch { /* blocked */ } if (raw !== null) state = load(); },
+  clearDevice: () => { state = L.cleanState({}); focus = null; saveFocus(); undoFn = null; $('#toast').classList.remove('on'); save(); render(); },
 });
 
 /* ---------- clock ---------- */
@@ -498,8 +529,9 @@ setInterval(() => {
     if (n) { const left = toDate(n.ds, n.item.time) - now, k = n.item.id + n.ds + n.item.time; if (left <= 6e5 && !told.has(k)) { told.add(k); notify(`Starts in ${Math.ceil(left / 6e4)} min`, n.item.title); } }
   }
   const t = today(); if (t !== lastToday) { if (cursor === lastToday) cursor = t; lastToday = t; }
-  if (!dragging && !document.activeElement?.closest('#view input, #view textarea') && $('#menu').hidden) render();
+  if (!dragging && !typing() && $('#menu').hidden) render();
 }, 1000);
 window.addEventListener('storage', (e) => { if (e.key === KEY && e.newValue) { state = load(); render(); } });
+window.addEventListener('focus', () => { if (!dragging && !typing()) render(); }); // the device may have changed time zone
 window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (VIEWS.some((x) => x[0] === v) && v !== view) { view = v; render(); } });
 render();

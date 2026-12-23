@@ -208,7 +208,7 @@ dialog .seg{justify-self:start;position:relative}
 [data-kind=meeting] .only-task,[data-kind=task] .only-meeting{display:none}
 .err{color:#b3123f;font-weight:600}.err:empty{display:none}
 #finder .btn{justify-self:start}
-.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,140px);visibility:hidden;display:flex;align-items:center;gap:14px;max-width:calc(100vw - 24px);padding:12px 20px;border-radius:20px;background:var(--ink);color:#fff;font-weight:600;transition:transform .2s,visibility .2s;z-index:20;overflow-wrap:anywhere}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,140px);visibility:hidden;display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100vw - 24px);padding:12px 20px;border-radius:20px;background:var(--ink);color:#fff;font-weight:600;transition:transform .2s,visibility .2s;z-index:20;overflow-wrap:anywhere}
 .toast.on{transform:translate(-50%,0);visibility:visible}
 
 @media (max-width:1020px){.cols{display:flex;flex-direction:column;align-items:stretch;gap:0}.main{display:contents}.rail{order:1;margin-top:34px}.extras{order:2}.board{grid-template-columns:minmax(0,1fr)}.lane{min-height:0}}
@@ -234,3 +234,12 @@ dialog .seg{justify-self:start;position:relative}
 .daycol .block b{white-space:nowrap}
 .touch{display:none}
 @media (pointer:coarse){.mouse{display:none}.touch{display:inline}}
+.linkish{border:0;background:none;padding:6px 0;margin-right:16px;justify-self:start;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.linkish:hover{text-decoration-thickness:3px}
+#acctBtn{gap:7px}
+.dot{width:11px;height:11px;border:2px solid var(--ink);border-radius:50%;background:var(--green)}
+.dot.saving{background:var(--blue);border-radius:3px}.dot.offline,.dot.problem{background:var(--orange)}
+.code{display:block;padding:14px;border:var(--line);border-radius:14px;background:var(--yellow);font:700 clamp(17px,4.6vw,22px)/1.4 "Space Mono",monospace;text-align:center;overflow-wrap:anywhere;user-select:all}
+.btn:disabled{opacity:.55;pointer-events:none}
+@media (max-width:640px){.tools{gap:5px}.tools .btn{padding:4px 11px}.bar{gap:8px}.brand{gap:7px;font-size:19px}}
+@media (max-width:420px){.brand img{display:none}}

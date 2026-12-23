@@ -17,6 +17,7 @@
     <div class="bar">
       <a class="brand" href="./"><img src="icon.svg" alt="" width="30" height="30">Shapeday</a>
       <div class="tools">
+        <button class="btn small" id="acctBtn" data-act="account" hidden></button>
         <button class="btn small" data-act="search">Search</button>
         <button class="btn small" id="menuBtn" data-act="menu" aria-expanded="false" aria-controls="menu">Menu</button>
         <div id="menu" class="menu" hidden></div>
@@ -40,6 +41,7 @@
 </main>
 <div id="toast" class="toast" role="status"></div>
 <dialog id="editor" aria-label="Edit"></dialog>
+<dialog id="account" aria-label="Account"></dialog>
 <dialog id="finder" aria-label="Search"></dialog>
 <input type="file" id="file" accept=".json,application/json" hidden>
 <noscript><p class="wrap">Shapeday needs JavaScript to run.</p></noscript>

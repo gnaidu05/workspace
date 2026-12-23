@@ -1,0 +1,8 @@
+{
+  "name": "shapeday",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test test/*.test.mjs" },
+  "dependencies": { "@neondatabase/serverless": "^1.0.0" },
+  "devDependencies": { "@electric-sql/pglite": "^0.3.0" }
+}

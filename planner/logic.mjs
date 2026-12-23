@@ -41,6 +41,41 @@ export const fromMin = (m) => { m = Math.max(0, Math.min(1439, m)); return `${p2
 export const isDay = (s) => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && ymd(toDate(s)) === s;
 export const isTime = (s) => typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
 
+/* ---------- time zones ----------
+   A timed plan keeps the zone it was made in. Each device converts it to its
+   own zone for display, so a 3pm London call reads 8:30pm in Kolkata. */
+const zones = new Map();
+function zoneFormat(tz) {
+  if (!zones.has(tz)) {
+    let f = null;
+    try { f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }); } catch { /* unknown zone */ }
+    zones.set(tz, f);
+  }
+  return zones.get(tz);
+}
+export const isZone = (tz) => typeof tz === 'string' && tz.length > 0 && tz.length < 64 && !!zoneFormat(tz);
+export const deviceZone = () => new Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+export function wallAt(ms, tz) {
+  const p = Object.fromEntries(zoneFormat(tz).formatToParts(ms).map((x) => [x.type, +x.value]));
+  return { date: `${p.year}-${p2(p.month)}-${p2(p.day)}`, time: `${p2(p.hour)}:${p2(p.minute)}` };
+}
+const asUTC = ({ date, time }) => Date.parse(`${date}T${time}:00Z`);
+export function instant(date, time, tz) {
+  const want = asUTC({ date, time });
+  let ms = want;
+  for (let i = 0; i < 2; i++) ms += want - asUTC(wallAt(ms, tz)); // second pass settles clock changes
+  return ms;
+}
+// Where the occurrence planned for `ds` lands on this device's calendar.
+export function shift(item, ds, zone) {
+  if (!item.time || !item.tz || item.tz === zone) return { date: ds, time: item.time };
+  return wallAt(instant(ds, item.time, item.tz), zone);
+}
+const movable = (i) => i.kind === 'meeting' && i.repeat !== 'none';
+// One-off plans in this device's time. Repeating meetings convert per occurrence, in itemsOn.
+export const localize = (item, zone) => (movable(item) ? item : { ...item, ...shift(item, item.date, zone) });
+export const firstLocal = (item, zone) => ({ ...item, ...shift(item, item.date, zone) });
+
 /* ---------- recurrence ---------- */
 export function occursOn(item, ds) {
   if (!item.date || ds < item.date || item.skip?.includes(ds)) return false;
@@ -61,12 +96,22 @@ export function nextOccurrence(item, after) {
   for (let i = 1; i <= 366; i++) { const d = addDays(after, i); if (occursOn(item, d)) return d; }
   return null;
 }
-// Everything on a day, timed things in order, untimed first.
+// Everything on a day in `zone`, timed things in order, untimed first.
 // Meetings repeat in place; a repeating task exists once, at its next date.
-export function itemsOn(items, ds) {
-  return items
-    .filter((i) => (i.kind === 'meeting' ? occursOn(i, ds) : i.date === ds))
-    .sort((a, b) => (a.time || '').localeCompare(b.time || '') || a.title.localeCompare(b.title));
+// `occ` is the day of that occurrence in the plan's own zone.
+export function itemsOn(items, ds, zone = deviceZone()) {
+  const out = [];
+  for (const i of items) {
+    if (!i.date) continue;
+    if (!movable(i)) { const l = localize(i, zone); if (l.date === ds) out.push({ ...l, occ: i.date }); continue; }
+    if (!i.tz || i.tz === zone) { if (occursOn(i, ds)) out.push({ ...i, occ: ds }); continue; }
+    for (const occ of [addDays(ds, -1), ds, addDays(ds, 1)]) {
+      if (!occursOn(i, occ)) continue;
+      const s = shift(i, occ, zone);
+      if (s.date === ds) out.push({ ...i, time: s.time, occ });
+    }
+  }
+  return out.sort((a, b) => (a.time || '').localeCompare(b.time || '') || a.title.localeCompare(b.title));
 }
 // A meeting's status follows the clock; a task's status is set by hand.
 export function statusOf(item, ds, now) {
@@ -74,11 +119,11 @@ export function statusOf(item, ds, now) {
   const start = toDate(ds, item.time), end = new Date(start.getTime() + item.dur * 6e4);
   return now < start ? 'pending' : now < end ? 'ongoing' : 'done';
 }
-export function nextMeeting(items, now) {
+export function nextMeeting(items, now, zone = deviceZone()) {
   const today = ymd(now);
   for (let i = 0; i < 60; i++) {
     const ds = addDays(today, i);
-    const item = itemsOn(items, ds).find((x) => x.kind === 'meeting' && toDate(ds, x.time) > now);
+    const item = itemsOn(items, ds, zone).find((x) => x.kind === 'meeting' && toDate(ds, x.time) > now);
     if (item) return { item, ds };
   }
   return null;
@@ -203,6 +248,7 @@ export function cleanItem(x) {
   const kind = x.kind === 'meeting' && time && date ? 'meeting' : 'task';
   return {
     id: safeId(x.id), kind, title, date, time,
+    tz: time && isZone(x.tz) ? x.tz : '',
     dur: Math.max(5, Math.min(1440, Math.round(+x.dur) || 30)),
     area: Object.hasOwn(AREAS, x.area) ? x.area : 'personal',
     important: !!x.important,
@@ -238,8 +284,10 @@ export function setStatus(items, id, status, today) {
   const patch = { status, doneOn: status === 'done' ? today : '', spawned: '' };
   if (status === 'done' && t.repeat !== 'none') {
     const date = nextOccurrence(t, t.date > today ? t.date : today);
-    if (date) {
-      const next = { ...t, id: newId(), date, status: 'pending', doneOn: '', spawned: '', focus: 0, steps: t.steps.map((s) => ({ ...s, done: false })) };
+    // The id comes from the date, so two devices finishing the same task queue one copy, not two.
+    const id = `${t.id.replace(/_\d{8}$/, '').slice(0, 31)}_${(date || '').replace(/-/g, '')}`;
+    if (date && !items.some((i) => i.id === id)) {
+      const next = { ...t, id, date, status: 'pending', doneOn: '', spawned: '', focus: 0, steps: t.steps.map((s) => ({ ...s, done: false })) };
       patch.spawned = next.id; out = [...out, next];
     }
   } else if (t.status === 'done' && t.spawned) {
@@ -248,13 +296,61 @@ export function setStatus(items, id, status, today) {
   return out.map((i) => (i.id === id ? { ...i, ...patch } : i));
 }
 
+/* ---------- merging devices ----------
+   Three-way: `base` is what both sides last agreed on, so a change is anything
+   that differs from it. No clocks are compared. An edit beats a delete, and
+   when both sides changed the same field, this device's value is kept. */
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function mergeMap(base, mine, theirs, clash) {
+  const out = {};
+  for (const k of new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
+    const b = base[k], m = mine[k], t = theirs[k];
+    const v = same(m, b) ? t : same(t, b) || same(m, t) ? m : clash(b, m, t);
+    if (v !== undefined) out[k] = v;
+  }
+  return out;
+}
+const isMap = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+export function mergeRecord(base, mine, theirs) {
+  if (mine === undefined) return theirs;
+  if (theirs === undefined) return mine;
+  const out = mergeMap(base || {}, mine, theirs, (b, m, t) => (isMap(m) && isMap(t) ? mergeMap(b || {}, m, t, (_, x) => x) : m));
+  // A date, its time and its zone only make sense together.
+  if ('tz' in mine) {
+    const when = (x) => [x?.date, x?.time, x?.tz];
+    const { date, time, tz } = same(when(mine), when(base)) ? theirs : mine;
+    Object.assign(out, { date, time, tz });
+  }
+  return out;
+}
+// Applies whatever changed between `base` and `mine` on top of `theirs`.
+export function mergeStates(base, mine, theirs) {
+  const by = (l) => Object.fromEntries(l.map((x) => [x.id, x]));
+  const list = (k) => Object.values(mergeMap(by(base[k]), by(mine[k]), by(theirs[k]), mergeRecord));
+  return {
+    items: list('items'), habits: list('habits'), goals: list('goals'),
+    notes: mergeMap(base.notes, mine.notes, theirs.notes, (_, m, t) => (m === undefined ? t : t === undefined || m.includes(t) ? m : t.includes(m) ? t : `${m}\n${t}`)),
+  };
+}
+export const mergeDocs = (base, mine, theirs) => cleanDoc(mergeStates(base, mine, theirs));
+// The part of the state that belongs to the account: no samples, no per-device settings.
+export function cleanDoc(x) {
+  const { items, habits, goals, notes } = cleanState(x), real = (l) => l.filter((i) => !i.sample);
+  return { items: real(items), habits: real(habits), goals: real(goals), notes };
+}
+export const sameDoc = (a, b) => {
+  const flat = (d) => [...['items', 'habits', 'goals'].map((k) => d[k].map((x) => JSON.stringify(x.days ? { ...x, days: Object.keys(x.days).sort() } : x)).sort()), Object.entries(d.notes).sort()];
+  return same(flat(a), flat(b));
+};
+
 /* ---------- calendar file ---------- */
-export function toICS(items, stamp = new Date()) {
+export function toICS(items, stamp = new Date(), zone = deviceZone()) {
   const e = (s) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
   const fold = (l) => { const c = Array.from(l), o = []; while (c.length) o.push(c.splice(0, o.length ? 35 : 36).join('')); return o.join('\r\n '); };
   const local = (d) => `${ymd(d).replace(/-/g, '')}T${p2(d.getHours())}${p2(d.getMinutes())}00`;
   const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Shapeday//Planner//EN'];
-  for (const i of items) {
+  for (const raw of items) {
+    const i = raw.date ? { ...firstLocal(raw, zone), skip: raw.skip.map((d) => shift(raw, d, zone).date) } : raw;
     if (!i.date || (i.kind === 'task' && i.status === 'done')) continue;
     L.push('BEGIN:VEVENT', `UID:${i.id}@shapeday`, `DTSTAMP:${stamp.toISOString().replace(/[-:]|\.\d+/g, '')}`);
     if (i.time) {
