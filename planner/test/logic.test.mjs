@@ -1,0 +1,83 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as L from '../logic.mjs';
+
+const T = '2026-12-23'; // a Wednesday
+const q = (s) => L.parseQuick(s, T);
+const pick = (s, ...k) => k.map((x) => q(s)[x]);
+const item = (o) => L.cleanItem({ title: 'x', date: T, ...o });
+
+test('quick add reads day, time, length, area and importance', () => {
+  assert.deepEqual(q('Call Priya tomorrow 3pm 45m #work !'), { title: 'Call Priya', kind: 'meeting', date: '2026-12-24', time: '15:00', dur: 45, area: 'work', important: true, repeat: 'none' });
+  assert.deepEqual(pick('Buy milk', 'title', 'kind', 'date', 'time'), ['Buy milk', 'task', '', '']);
+  assert.deepEqual(pick('Design review fri 11-1pm', 'date', 'time', 'dur'), ['2026-12-25', '11:00', 120]);
+  assert.deepEqual(pick('Lunch 1:30pm to 3pm', 'time', 'dur'), ['13:30', 90]);
+  assert.deepEqual(pick('Gym at 6 for 1h30', 'time', 'dur', 'title'), ['18:00', 90, 'Gym']);
+  assert.deepEqual(pick('Dentist jan 5 at 9:15', 'date', 'time', 'kind'), ['2027-01-05', '09:15', 'meeting']);
+  assert.deepEqual(pick('Rent in 2 weeks', 'date'), ['2027-01-06']);
+  assert.deepEqual(pick('12am launch', 'time', 'title'), ['00:00', 'Launch']);
+});
+test('quick add reads repeats', () => {
+  assert.deepEqual(pick('Standup every weekday 9:30am', 'repeat', 'date', 'time', 'kind'), ['weekdays', T, '09:30', 'meeting']);
+  assert.deepEqual(pick('Bins every monday', 'repeat', 'date', 'title'), ['weekly', '2026-12-28', 'Bins']);
+  assert.deepEqual(pick('Plan week every wednesday', 'date'), [T]);
+});
+test('a weekday repeat added on a Saturday starts on Monday', () => {
+  assert.equal(L.parseQuick('Standup every weekday 9am', '2026-12-26').date, '2026-12-28');
+});
+test('quick add leaves ordinary words and nonsense alone', () => {
+  assert.equal(q('Buy sun cream').title, 'Buy sun cream');
+  assert.equal(q('Read 1:1 notes').title, 'Read 1:1 notes');
+  assert.deepEqual(pick('Fix 25:99 bug feb 31', 'date', 'time'), ['', '']);
+  assert.equal(q('Email #unknown').title, 'Email #unknown');
+  assert.equal(q('wednesday recap').date, '2026-12-30');
+});
+test('recurrence', () => {
+  assert.equal(L.occursOn(item({ repeat: 'weekdays' }), '2026-12-26'), false);
+  assert.equal(L.occursOn(item({ repeat: 'weekly' }), '2026-12-30'), true);
+  assert.equal(L.occursOn(item({ repeat: 'daily', skip: ['2026-12-24'] }), '2026-12-24'), false);
+  assert.equal(L.occursOn(item({ repeat: 'daily' }), '2026-12-22'), false);
+  assert.equal(L.occursOn(item({ date: '2027-01-31', repeat: 'monthly' }), '2027-02-28'), true);
+  assert.equal(L.addMonths('2027-01-31', 1), '2027-02-28');
+  assert.equal(L.addMonths('2027-01-31', -2), '2026-11-30');
+});
+test('meeting status follows the clock', () => {
+  const m = item({ kind: 'meeting', time: '10:00', dur: 30 });
+  const at = (t) => L.statusOf(m, T, L.toDate(T, t));
+  assert.deepEqual([at('09:59'), at('10:00'), at('10:29'), at('10:30')], ['pending', 'ongoing', 'ongoing', 'done']);
+});
+test('next meeting finds a repeat beyond today', () => {
+  const m = item({ kind: 'meeting', time: '10:00', repeat: 'weekly' });
+  assert.equal(L.nextMeeting([m], L.toDate(T, '11:00')).ds, '2026-12-30');
+});
+test('finishing a repeating task queues the next, reopening removes it', () => {
+  const t = item({ id: 'a', repeat: 'daily', date: '2026-12-20', steps: [{ text: 's', done: true }] });
+  const done = L.setStatus([t], 'a', 'done', T);
+  assert.equal(done.length, 2);
+  assert.deepEqual([done[1].date, done[1].status, done[1].steps[0].done], ['2026-12-24', 'pending', false]);
+  const back = L.setStatus(done, 'a', 'pending', T);
+  assert.deepEqual([back.length, back[0].status], [1, 'pending']);
+});
+test('overlapping blocks get separate lanes', () => {
+  const o = L.layoutLanes([{ start: 0, end: 60 }, { start: 30, end: 90 }, { start: 60, end: 80 }, { start: 100, end: 120 }]);
+  assert.deepEqual(o.map((b) => [b.lane, b.lanes]), [[0, 2], [1, 2], [0, 2], [0, 1]]);
+});
+test('streak survives until today is over', () => {
+  assert.equal(L.streak({ '2026-12-22': true, '2026-12-21': true }, T), 2);
+  assert.equal(L.streak({ '2026-12-21': true }, T), 0);
+});
+test('bad saved data is cleaned, not trusted', () => {
+  const s = L.cleanState({ items: [null, { title: ' ' }, { title: 'ok', id: '"><img>', area: 'constructor', date: '2026-02-31', kind: 'meeting', dur: 'x' }], habits: 'no', notes: { x: 'y' } });
+  assert.equal(s.items.length, 1);
+  assert.match(s.items[0].id, /^[\w-]+$/);
+  assert.deepEqual([s.items[0].area, s.items[0].date, s.items[0].kind, s.items[0].dur], ['personal', '', 'task', 30]);
+  assert.deepEqual([s.habits, s.notes], [[], {}]);
+  assert.deepEqual(L.cleanState(undefined).items, []);
+});
+test('calendar export', () => {
+  const ics = L.toICS([item({ id: 'm', kind: 'meeting', time: '23:45', dur: 30, title: 'A, b; c', repeat: 'weekdays' }), item({ id: 'n', date: '' })]);
+  assert.match(ics, /DTSTART:20261223T234500\r\nDTEND:20261224T001500/);
+  assert.match(ics, /SUMMARY:A\\, b\\; c/);
+  assert.match(ics.replace(/\r\n /g, ''), /BYDAY=MO,TU,WE,TH,FR/);
+  assert.equal(ics.match(/BEGIN:VEVENT/g).length, 1);
+});

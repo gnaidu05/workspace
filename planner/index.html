@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shapeday planner</title>
+<meta name="description" content="A planner for your meetings, tasks, habits and goals. Everything you finish adds a shape to the day.">
+<meta name="theme-color" content="#fbfaf6">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div id="art" class="art"></div>
+    <div class="bar">
+      <a class="brand" href="./"><img src="icon.svg" alt="" width="30" height="30">Shapeday</a>
+      <div class="tools">
+        <button class="btn small" data-act="search">Search</button>
+        <button class="btn small" id="menuBtn" data-act="menu" aria-expanded="false" aria-controls="menu">Menu</button>
+        <div id="menu" class="menu" hidden></div>
+      </div>
+    </div>
+    <div class="hero">
+      <div id="heading"></div>
+      <div id="timer" class="timer"></div>
+    </div>
+    <nav id="nav" class="nav" aria-label="Views"></nav>
+  </div>
+</header>
+<main class="wrap">
+  <form id="quick" class="quick" autocomplete="off">
+    <label class="sr" for="q">Add a task or meeting</label>
+    <input id="q" maxlength="200" placeholder="Try: Call Priya tomorrow 3pm for 45m #work" enterkeyhint="done">
+    <button class="btn dark">Add</button>
+    <div id="preview" class="preview" aria-live="polite"></div>
+  </form>
+  <div id="view"></div>
+</main>
+<div id="toast" class="toast" role="status"></div>
+<dialog id="editor" aria-label="Edit"></dialog>
+<dialog id="finder" aria-label="Search"></dialog>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<noscript><p class="wrap">Shapeday needs JavaScript to run.</p></noscript>
+<script type="module" src="app.mjs"></script>
+</body>
+</html>
