@@ -2,7 +2,7 @@
 import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto';
 import { cleanDoc, credentialProblem } from '../logic.mjs';
 
-const COOKIE = '__Host-shapeday';
+const COOKIE = '__Host-shapeday'; // kept from the first name so nobody is signed out
 const DAYS = 90;
 const MAX_BODY = 2_000_000;
 const SCHEMA = [

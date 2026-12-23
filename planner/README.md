@@ -1,4 +1,6 @@
-# Shapeday
+# Planmint
+
+**Plan less. Do more.** Live at https://planmint.vercel.app
 
 A planner for meetings, tasks, habits, goals and notes. Everything finished in a day adds a shape to the header.
 
@@ -20,4 +22,4 @@ Run it with `npm install`, then `node test/dev-server.mjs` (uses a throwaway in-
 
 **Database.** Set `DATABASE_URL` (Neon Postgres, from the Vercel project's Storage tab), then redeploy. Without it the sign-in button stays hidden.
 
-It is hosted as its own Vercel project, separate from the apps at the root of this repository.
+It is hosted as its own Vercel project (still called `shapeday`, its first name; that address works too), separate from the apps at the root of this repository.

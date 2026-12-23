@@ -1,7 +1,7 @@
 // Sign-in screens and background sync. The app passes in how to read, replace and redraw its state.
 import { cleanDoc, credentialProblem, mergeDocs, sameDoc } from './logic.mjs';
 
-const META = 'shapeday.sync';
+const META = 'shapeday.sync'; // kept from the first name, like the plans it tracks
 const ACTIVE = 30e3, IDLE = 15 * 60e3; // Checking less often when nobody is there lets the free database sleep.
 
 export function createAccount({ esc, toast, getState, reload, setDoc, clearDevice, storageOk }) {

@@ -20,7 +20,7 @@ const color = (i) => AREAS[i.area].color;
 const link = (p) => (/^https?:\/\/\S+$/i.test(p) ? p : '');
 
 /* ---------- saved state ---------- */
-const KEY = 'shapeday.v1';
+const KEY = 'shapeday.v1'; // the planner's first name; renaming this would hide everyone's saved plans
 let state, account = null, saveFailed = false;
 function load() {
   let raw = null;
@@ -394,7 +394,7 @@ function download(name, text, type) {
 $('#file').onchange = async (e) => {
   const file = e.target.files[0]; e.target.value = ''; if (!file) return;
   let data; try { data = JSON.parse(await file.text()); } catch { data = null; }
-  if (!Array.isArray(data?.items)) return toast('That file is not a Shapeday backup. Choose the .json file you exported.');
+  if (!Array.isArray(data?.items)) return toast('That file is not a Planmint backup. Choose the .json file you exported.');
   const next = stamp(L.cleanState(data)); change(() => { state = next; }, `Imported ${next.items.length} plans`);
 };
 
@@ -431,8 +431,8 @@ const ACT = {
     const ok = 'Notification' in window && Notification.permission === 'granted';
     toast(!state.remind ? 'Reminders off' : ok ? 'Reminders on' : 'Reminders on, inside this page only. Allow notifications in your browser to get them elsewhere.');
   },
-  ics: () => { menu(false); download('shapeday.ics', L.toICS(state.items), 'text/calendar'); toast('Calendar file exported'); },
-  backup: () => { menu(false); download(`shapeday-${today()}.json`, JSON.stringify(state, null, 1), 'application/json'); toast('Backup exported'); },
+  ics: () => { menu(false); download('planmint.ics', L.toICS(state.items), 'text/calendar'); toast('Calendar file exported'); },
+  backup: () => { menu(false); download(`planmint-${today()}.json`, JSON.stringify(state, null, 1), 'application/json'); toast('Backup exported'); },
   restore: () => { menu(false); $('#file').click(); },
 };
 document.addEventListener('click', (e) => {

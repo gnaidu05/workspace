@@ -367,7 +367,7 @@ export function toICS(items, stamp = new Date(), zone = deviceZone()) {
   const e = (s) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
   const fold = (l) => { const c = Array.from(l), o = []; while (c.length) o.push(c.splice(0, o.length ? 35 : 36).join('')); return o.join('\r\n '); };
   const local = (d) => `${ymd(d).replace(/-/g, '')}T${p2(d.getHours())}${p2(d.getMinutes())}00`;
-  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Shapeday//Planner//EN'];
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Planmint//Planner//EN'];
   for (const raw of items) {
     const i = raw.date ? { ...firstLocal(raw, zone), skip: raw.skip.map((d) => shift(raw, d, zone).date) } : raw;
     if (!i.date || (i.kind === 'task' && i.status === 'done')) continue;
