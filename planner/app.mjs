@@ -137,8 +137,9 @@ function headerHTML(now) {
   $('#nav').innerHTML = VIEWS.map(([k, n, g], i) => `<button data-act="view" data-v="${k}" data-f="nav-${k}" ${view === k ? 'aria-current="page"' : ''}>${glyph(g)}<span>${n}</span><kbd aria-hidden="true">${i + 1}</kbd></button>`).join('');
 }
 let timerKey = '';
+const ongoingTask = () => state.items.find((i) => i.kind === 'task' && i.status === 'ongoing');
 function tickTimer(now) {
-  let label, ms = null, act = '';
+  let label, ms = null, act = '', task = '';
   const next = focus ? null : L.nextMeeting(state.items, now);
   if (focus) {
     const t = state.items.find((i) => i.id === focus.id);
@@ -153,11 +154,17 @@ function tickTimer(now) {
   } else if (next && toDate(next.ds, next.item.time) - now < 864e5) {
     ms = toDate(next.ds, next.item.time) - now; label = `until ${next.item.title}`;
   } else label = next ? `Next: ${next.item.title}, ${short(next.ds)}` : 'No meetings coming up';
+  const going = focus ? null : ongoingTask();
+  if (going) {
+    task = `<span class="eyebrow">Ongoing</span><button class="title" data-act="edit" data-id="${going.id}" data-ds="${going.date}">${esc(going.title)}</button>`;
+    act = `<button class="btn small dark" data-act="focus" data-id="${going.id}" aria-label="Focus for 25 minutes: ${esc(going.title)}">Focus 25 min</button><button class="btn small" data-act="done" data-id="${going.id}" aria-label="Done: ${esc(going.title)}">Done</button>`;
+  }
   const s = ms === null ? 0 : Math.ceil(ms / 1000), two = (n) => String(Math.floor(n)).padStart(2, '0');
   const face = ms === null ? clock(fromMin(now.getHours() * 60 + now.getMinutes())) : `${two(s / 3600)}:${two((s / 60) % 60)}:${two(s % 60)}`;
-  const key = label + act;
-  if (key !== timerKey) { timerKey = key; $('#timer').innerHTML = `<b id="face" role="timer"></b><span>${esc(label)}</span>${act ? `<div>${act}</div>` : ''}`; }
-  $('#face').textContent = face;
+  const key = [label, task, act, task && ms === null].join('|');
+  if (key !== timerKey) { timerKey = key; // With no meeting to count down to, the ongoing task takes the whole box.
+    $('#timer').innerHTML = `${task && ms === null ? '' : `<b id="face" role="timer"></b><span>${esc(label)}</span>`}${task ? `<p class="${ms === null ? 'solo' : ''}">${task}</p>` : ''}${act ? `<div>${act}</div>` : ''}`; }
+  if ($('#face')) $('#face').textContent = face;
 }
 
 /* ---------- cards ---------- */
@@ -192,7 +199,7 @@ function card(i, { ds = i.date, status = i.status, showDate = false, drag = fals
 function banner(now) {
   const t = today();
   const live = L.itemsOn(state.items, t).find((i) => i.kind === 'meeting' && L.statusOf(i, t, now) === 'ongoing');
-  const going = state.items.find((i) => i.id === focus?.id) || state.items.find((i) => i.kind === 'task' && i.status === 'ongoing');
+  const going = state.items.find((i) => i.id === focus?.id) || ongoingTask();
   const next = local().filter((i) => i.kind === 'task' && i.status === 'pending' && i.date && i.date <= t).sort((a, b) => b.important - a.important || a.date.localeCompare(b.date))[0];
   const wrap = (k, a, title, c, b) => `<section class="banner ${k}" aria-label="Right now">${glyph(k === 'live' ? 'tri' : 'ongoing')}<div><p>${a}</p><h2>${title}</h2><p>${c}</p></div><div class="acts">${b}</div></section>`;
   if (live) {

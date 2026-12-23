@@ -265,3 +265,8 @@ dialog h2{padding-right:52px}
 @media (min-width:641px) and (max-width:980px){.art{width:45%;bottom:auto;height:240px}}
 @media (max-width:640px){.aside{grid-template-columns:1fr}}
 #namer .muted{margin:10px 0 16px}
+.timer p{margin-top:10px;padding-top:10px;border-top:2.5px solid var(--ink)}
+.timer p.solo{margin:0;padding:0;border:0}
+.timer .eyebrow{font-size:14.5px}
+.timer .title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;font-size:18px;line-height:1.25;overflow-wrap:anywhere}
+.timer .solo .title{-webkit-line-clamp:2;font:750 25px/1.15 Bricolage,sans-serif;letter-spacing:-.02em}
