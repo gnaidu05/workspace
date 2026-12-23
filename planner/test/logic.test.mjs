@@ -99,7 +99,8 @@ test('the name is cleaned and merges between devices', () => {
   assert.deepEqual([m('', '', 'A'), m('', 'A', ''), m('A', 'A', 'B'), m('A', '', 'A'), m('A', 'B', 'C')], ['A', 'A', 'B', undefined, 'B']);
   assert.ok(!L.sameDoc(d('A'), d('B')) && L.sameDoc(d('A'), d('A')));
 });
-test('the downloadable extension matches its source', () => {
+test('the packed extension matches its source', () => {
   const root = new URL('../', import.meta.url), zip = readFileSync(new URL('planmint-new-tab.zip', root)); // stored uncompressed, so bytes can be compared
-  for (const f of readdirSync(new URL('extension/', root))) assert.ok(zip.includes(readFileSync(new URL(`extension/${f}`, root))), `${f} changed: run test/pack-extension.py`);
+  const files = ['app.mjs', 'logic.mjs', 'words.mjs', 'account-ui.mjs', 'styles.css', 'icon.svg', ...['extension', 'fonts'].flatMap((d) => readdirSync(new URL(`${d}/`, root)).map((f) => `${d}/${f}`))];
+  for (const f of files) assert.ok(zip.includes(readFileSync(new URL(f, root))), `${f} changed: run test/pack-extension.py`);
 });

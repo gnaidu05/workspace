@@ -70,6 +70,9 @@ test('guessing is slowed down', async () => {
 test('cross-site and malformed requests are refused; secrets are not stored readable', async () => {
   assert.equal((await call('signout', {}, { headers: { 'content-type': 'text/plain' } })).status, 403);
   assert.equal((await call('signout', {}, { headers: { 'sec-fetch-site': 'cross-site' } })).status, 403);
+  const ext = 'chrome-extension://abcdefghijklmnopabcdefghijklmnop';
+  assert.equal((await call('signout', {}, { headers: { 'sec-fetch-site': 'none', origin: ext } })).status, 200);
+  for (const [site, origin] of [['none', 'https://evil.test'], ['cross-site', ext], ['same-site', ext]]) assert.equal((await call('signout', {}, { headers: { 'sec-fetch-site': site, origin } })).status, 403);
   assert.equal((await call('constructor')).status, 404);
   assert.equal((await call('signup', { username: 'short', password: 'x' })).status, 400);
   const s = await join('secret', '5.5.5.5'), dump = JSON.stringify([(await db.query('SELECT * FROM users')).rows, (await db.query('SELECT * FROM sessions')).rows]);

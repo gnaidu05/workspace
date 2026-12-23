@@ -1,9 +1,12 @@
 {
   "manifest_version": 3,
-  "name": "Planmint new tab",
-  "version": "1.0.0",
-  "description": "Plan less. Do more. Your day, your tasks and a daily quote on every new tab.",
+  "name": "Planmint: planner on every new tab",
+  "short_name": "Planmint",
+  "version": "1.1.0",
+  "description": "Plan less. Do more. Your meetings, tasks, habits and a daily quote on every new tab.",
   "homepage_url": "https://planmint.vercel.app",
+  "minimum_chrome_version": "110",
   "icons": { "16": "icon-16.png", "48": "icon-48.png", "128": "icon-128.png" },
-  "chrome_url_overrides": { "newtab": "newtab.html" }
+  "chrome_url_overrides": { "newtab": "index.html" },
+  "host_permissions": ["https://planmint.vercel.app/*"]
 }

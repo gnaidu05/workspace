@@ -1,5 +1,5 @@
 import * as L from './logic.mjs';
-import { createAccount } from './account-ui.mjs';
+import { createAccount, inExtension } from './account-ui.mjs';
 import { MANTRAS, QUOTES, pickFor } from './words.mjs';
 const { AREAS, REPEATS, ymd, toDate, addDays, toMin, fromMin } = L;
 
@@ -393,10 +393,9 @@ function openFinder() {
   };
   $('#finder').showModal();
 }
-// The extension opens this page with ?newtab. It only runs in desktop browsers built on Chromium.
-const fromNewTab = new URLSearchParams(location.search).has('newtab');
-if (fromNewTab) history.replaceState(null, '', location.pathname + location.hash);
-const canExtend = !fromNewTab && !!navigator.userAgentData?.brands.some((b) => b.brand === 'Chromium') && !navigator.userAgentData.mobile;
+// Chrome extensions only run in desktop browsers built on Chromium.
+const canExtend = !inExtension && !!navigator.userAgentData?.brands.some((b) => b.brand === 'Chromium') && !navigator.userAgentData.mobile;
+if (location.search === '?newtab') history.replaceState(null, '', location.pathname + location.hash); // sent by version 1.0 of the extension
 function openInstall() {
   $('#installer').innerHTML = `<form method="dialog"><button class="x shut" type="button" data-act="shut" aria-label="Close">&times;</button><h2>Planmint on every new tab</h2>
     <p>Add the Chrome extension and your day is there each time you open a tab. It takes about a minute.</p>
@@ -405,7 +404,7 @@ function openInstall() {
     <li>Turn on <b>Developer mode</b>, at the top right.</li>
     <li>Click <b>Load unpacked</b> and choose the unzipped folder.</li>
     <li>Open a new tab. If Chrome asks about the change, choose <b>Keep it</b>.</li></ol>
-    <p class="muted">The extension only opens Planmint. It cannot see your browsing. To stop using it, remove it on the same page.</p></form>`;
+    <p class="muted">It works offline and shares your Planmint sign-in. It cannot see the other sites you visit. To stop using it, remove it on the same page.</p></form>`;
   $('#installer').showModal();
 }
 function openName() {
@@ -415,7 +414,7 @@ function openName() {
 }
 function menu(open) {
   const m = $('#menu'); m.hidden = !open; $('#menuBtn').setAttribute('aria-expanded', open);
-  if (open) m.innerHTML = `<button data-act="name">Your name: ${esc(state.me.name || 'not set')}</button>${canExtend ? '<button data-act="install">Show on every new tab</button>' : ''}<button data-act="remind">Meeting reminders: ${state.remind ? 'on' : 'off'}</button><button data-act="ics">Export to calendar (.ics)</button><button data-act="backup">Export backup</button><button data-act="restore">Import backup</button><p>Sign in to use the same plans on every device. Without an account they stay in this browser. Reminders appear 10 minutes before, while this page is open.</p>`;
+  if (open) m.innerHTML = `<button data-act="name">Your name: ${esc(state.me.name || 'not set')}</button>${canExtend ? '<button data-act="install">Show on every new tab</button>' : ''}<button data-act="remind">Meeting reminders: ${state.remind ? 'on' : 'off'}</button><button data-act="ics">Export to calendar (.ics)</button><button data-act="backup">Export backup</button><button data-act="restore">Import backup</button><p>Sign in to use the same plans on every device. Without an account they stay in this browser. Reminders appear 10 minutes before, while this page is open. <a href="https://planmint.vercel.app/privacy.html" target="_blank" rel="noopener">Privacy</a></p>`;
 }
 function download(name, text, type) {
   const u = URL.createObjectURL(new Blob([text], { type })), a = Object.assign(document.createElement('a'), { href: u, download: name });

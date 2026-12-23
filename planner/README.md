@@ -9,7 +9,8 @@ No build step. Without an account, plans stay in the visitor's browser (`localSt
 - `logic.mjs`: dates, repeats, quick-add parsing, saved-data checks, calendar export. No DOM.
 - `app.mjs`: views and interaction.
 - `words.mjs`: the daily mantras and quotes, picked by date.
-- `extension/`: the Chrome extension that opens the planner on every new tab. `planmint-new-tab.zip` is the copy people download; rebuild it with `python3 test/pack-extension.py`.
+- `extension/`: the manifest and icons of the Chrome extension, which runs this same planner on every new tab. `planmint-new-tab.zip` is the packed copy, for download and for the Chrome Web Store; rebuild it with `python3 test/pack-extension.py`.
+- `store/`: text and pictures for the Chrome Web Store listing. `privacy.html` is the privacy policy it links to.
 - `account-ui.mjs`: sign-in screens and background sync.
 - `server/account.mjs`, `api/[action].mjs`: accounts, sessions and sync. Tables are created on first use.
 - `styles.css`, `index.html`, `icon.svg`, `fonts/` (Bricolage Grotesque, DM Sans, Space Mono; all SIL Open Font License).

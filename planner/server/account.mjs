@@ -135,8 +135,9 @@ export function createHandler(query) {
       if (!query) return reply(503, { configured: false, error: 'Sync is not set up yet.' });
       let body = {};
       if (req.method === 'POST') {
-        // Same-origin JSON only, so another site cannot act with this visitor's cookie.
-        const site = req.headers.get('sec-fetch-site');
+        // Same-origin JSON only, so another site cannot act with this visitor's cookie. Browsers send `none`
+        // for an extension the visitor allowed to reach this site; a web page cannot produce it.
+        const from = req.headers.get('sec-fetch-site'), site = from === 'none' && /^chrome-extension:\/\//.test(req.headers.get('origin') || '') ? '' : from;
         if (!/^application\/json\b/.test(req.headers.get('content-type') || '') || (site && site !== 'same-origin')) throw new Fail(403, 'Request refused.');
         const raw = await req.text();
         if (raw.length > MAX_BODY) throw new Fail(413, 'Your planner is too big to sync. Delete some old plans or notes.');

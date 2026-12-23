@@ -1,6 +1,9 @@
 // Sign-in screens and background sync. The app passes in how to read, replace and redraw its state.
 import { cleanDoc, credentialProblem, mergeDocs, sameDoc } from './logic.mjs';
 
+// Inside the Chrome extension the same files run from the extension, and only the account lives on the website.
+export const inExtension = location.protocol === 'chrome-extension:';
+const SITE = inExtension ? 'https://planmint.vercel.app' : '';
 const META = 'shapeday.sync'; // kept from the first name, like the plans it tracks
 const ACTIVE = 30e3, IDLE = 15 * 60e3; // Checking less often when nobody is there lets the free database sleep.
 
@@ -19,7 +22,7 @@ export function createAccount({ esc, toast, getState, reload, setDoc, clearDevic
   async function api(name, body, keepalive) {
     let r, data;
     try {
-      r = await fetch(`/api/${name}`, { method: body ? 'POST' : 'GET', headers: body && { 'content-type': 'application/json' }, body: body && JSON.stringify(body), keepalive, signal: AbortSignal.timeout(20000) });
+      r = await fetch(`${SITE}/api/${name}`, { credentials: 'include', method: body ? 'POST' : 'GET', headers: body && { 'content-type': 'application/json' }, body: body && JSON.stringify(body), keepalive, signal: AbortSignal.timeout(20000) });
       data = await r.json();
     } catch { return { status: 0, error: 'Could not reach the sync server. Check your connection and try again.' }; }
     return { status: r.status, ...data };
@@ -151,6 +154,8 @@ export function createAccount({ esc, toast, getState, reload, setDoc, clearDevic
     const m = readMeta();
     if (r.status === 200 && m && r.user?.id !== m.user.id) writeMeta({ ...m, expired: true });
     paint();
+    // The extension and the website share a sign-in, so signing in on either is enough.
+    if (r.user && !box.open && (m ? m.expired && r.user.id === m.user.id : inExtension)) entered(r);
   });
   paint(); soon(0);
   return { changed: () => {
