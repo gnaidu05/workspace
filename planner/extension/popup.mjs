@@ -54,7 +54,7 @@ $('#add').onsubmit = (e) => {
 };
 $('#list').onclick = (e) => { const id = e.target.dataset.done; if (id) { state.items = L.setStatus(state.items, id, 'done', today()); commit(); } };
 $('#remind').onchange = (e) => { state.remind = e.target.checked; save(); };
-$('#open').onclick = $('#acctBtn').onclick = () => chrome.tabs.create({ url: 'index.html' });
+$('#open').onclick = $('#acctBtn').onclick = () => chrome.tabs.create({ url: 'index.html#day' });
 
 const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 if (link(tab?.url || '')) {

@@ -5,7 +5,7 @@ const get = (k) => chrome.storage.local.get(k);
 const today = () => L.ymd(new Date());
 const link = (s) => (/^https?:\/\/\S+$/i.test(s) ? s : '');
 const time = (d) => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-const open = () => chrome.tabs.create({ url: 'index.html' });
+const open = () => chrome.tabs.create({ url: 'index.html#day' });
 
 // One thing at a time, so two events never send the same reminder.
 let queue = Promise.resolve();

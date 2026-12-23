@@ -101,7 +101,7 @@ test('the name is cleaned and merges between devices', () => {
 });
 test('the packed extension matches its source', () => {
   const root = new URL('../', import.meta.url), zip = readFileSync(new URL('planmint-new-tab.zip', root)); // stored uncompressed, so bytes can be compared
-  const files = ['app.mjs', 'logic.mjs', 'words.mjs', 'bridge.mjs', 'account-ui.mjs', 'styles.css', 'icon.svg', ...['extension', 'fonts'].flatMap((d) => readdirSync(new URL(`${d}/`, root)).map((f) => `${d}/${f}`))];
+  const files = ['app.mjs', 'logic.mjs', 'words.mjs', 'home.mjs', 'bridge.mjs', 'account-ui.mjs', 'styles.css', 'icon.svg', ...['extension', 'fonts'].flatMap((d) => readdirSync(new URL(`${d}/`, root)).map((f) => `${d}/${f}`))];
   for (const f of files) assert.ok(zip.includes(readFileSync(new URL(f, root))), `${f} changed: run test/pack-extension.py`);
 });
 test('saving from a web page', () => {
@@ -113,4 +113,10 @@ test('saving from a web page', () => {
   assert.deepEqual(c({ url }), ['example.com/a', 'task', T, '']);
   const long = L.capture({ text: 'word '.repeat(80), url }, T, 'UTC');
   assert.deepEqual([long.title.length, long.notes.length, long.place], [120, 399, url]);
+});
+test('shortcuts sync, and only web addresses are kept', () => {
+  const l = (id, url = 'https://a.example/') => ({ id, url, title: id }), doc = (...links) => L.cleanDoc({ links });
+  assert.deepEqual(doc(l('a'), l('b', 'javascript:alert(1)'), { id: 'c', url: 'https://c.example/', title: ' ' }).links, [l('a')]);
+  assert.deepEqual(L.mergeDocs(doc(l('a')), doc(l('a'), l('b')), doc(l('c'))).links.map((x) => x.id).sort(), ['b', 'c']);
+  assert.deepEqual(L.mergeStates({ items: [], habits: [], goals: [], notes: {} }, doc(l('a')), doc()).links, [l('a')]);
 });

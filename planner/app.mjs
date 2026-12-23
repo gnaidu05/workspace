@@ -1,6 +1,7 @@
 import * as L from './logic.mjs';
 import { createAccount } from './account-ui.mjs';
 import { inExtension, inbox, mirror } from './bridge.mjs';
+import { createHome } from './home.mjs';
 import { MANTRAS, QUOTES, pickFor } from './words.mjs';
 const { AREAS, REPEATS, ymd, toDate, addDays, toMin, fromMin } = L;
 
@@ -78,7 +79,9 @@ state = load();
 
 /* ---------- screen state ---------- */
 const VIEWS = [['day', 'Day', 'pending'], ['week', 'Week', 'ongoing'], ['month', 'Month', 'tri'], ['board', 'Board', 'done']];
-let view = VIEWS.some((v) => v[0] === location.hash.slice(1)) ? location.hash.slice(1) : 'day';
+// A new tab opens on the calm start screen; the website opens on the planner.
+const fromHash = () => { const h = location.hash.slice(1); return h === 'home' || VIEWS.some((v) => v[0] === h) ? h : inExtension ? 'home' : 'day'; };
+let view = fromHash();
 let cursor = today(), lastToday = cursor, filter = 'all', boardArea = '', fresh = '';
 let focus = null; // {id, end} while running, {id, left} while paused
 try { const f = JSON.parse(localStorage.getItem(KEY + '.focus')); if (f && state.items.some((i) => i.id === f.id) && (f.end > 0 || f.left > 0)) focus = f; } catch { /* none */ }
@@ -138,8 +141,9 @@ function headerHTML(now) {
   $('#nav').innerHTML = VIEWS.map(([k, n, g], i) => `<button data-act="view" data-v="${k}" data-f="nav-${k}" ${view === k ? 'aria-current="page"' : ''}>${glyph(g)}<span>${n}</span><kbd aria-hidden="true">${i + 1}</kbd></button>`).join('');
 }
 let timerKey = '';
-const ongoingTask = () => state.items.find((i) => i.kind === 'task' && i.status === 'ongoing');
+const ongoingTask = () => state.items.filter((i) => i.kind === 'task' && i.status === 'ongoing').sort((a, b) => a.sample - b.sample)[0];
 function tickTimer(now) {
+  if (view === 'home') home.tick(now);
   let label, ms = null, act = '', task = '';
   const next = focus ? null : L.nextMeeting(state.items, now);
   if (focus) {
@@ -299,6 +303,8 @@ function boardView(now) {
 let dragging = null;
 function render() {
   const now = new Date(), a = document.activeElement, keep = a?.dataset?.f, old = $('.week'), pos = old && [old.scrollLeft, old.scrollTop];
+  document.body.classList.toggle('athome', view === 'home'); $('#home').hidden = view !== 'home';
+  if (view === 'home') { tickTimer(now); return home.render(new Date()); }
   headerHTML(now); tickTimer(now);
   const hasSample = [...state.items, ...state.habits, ...state.goals].some((x) => x.sample);
   $('#view').innerHTML = (hasSample ? '<p class="sample"><span class="dash">Example</span><span>Sample plans, so you can look around.</span><button class="btn small" data-act="clearSamples">Clear them</button></p>' : '')
@@ -400,7 +406,7 @@ const canExtend = !inExtension && !!navigator.userAgentData?.brands.some((b) => 
 if (location.search === '?newtab') history.replaceState(null, '', location.pathname + location.hash); // sent by version 1.0 of the extension
 function openInstall() {
   $('#installer').innerHTML = `<form method="dialog"><button class="x shut" type="button" data-act="shut" aria-label="Close">&times;</button><h2>Planmint for Chrome</h2>
-    <p>Save any page or text as a task, get reminders even when Planmint is closed, and see your day on every new tab. It takes about a minute to add.</p>
+    <p>Save any page or text as a task, get reminders even when Planmint is closed, and start each new tab with a calm page: the time, your one focus and your shortcuts. It takes about a minute to add.</p>
     <ol class="how"><li><a class="btn dark" href="planmint-new-tab.zip" download autofocus>Download the extension</a><p>Then unzip it: double-click on a Mac, or right-click and choose Extract All on Windows. Keep the folder, because Chrome runs the extension from it.</p></li>
     <li>Click <button type="button" class="tag mono" data-act="copyExt" title="Copy">chrome://extensions</button> to copy it, then paste it into the address bar and press Enter.</li>
     <li>Turn on <b>Developer mode</b>, at the top right.</li>
@@ -416,7 +422,7 @@ function openName() {
 }
 function menu(open) {
   const m = $('#menu'); m.hidden = !open; $('#menuBtn').setAttribute('aria-expanded', open);
-  if (open) m.innerHTML = `<button data-act="name">Your name: ${esc(state.me.name || 'not set')}</button>${canExtend ? '<button data-act="install">Get the Chrome extension</button>' : ''}<button data-act="remind">${inExtension ? 'Reminders' : 'Meeting reminders'}: ${state.remind ? 'on' : 'off'}</button><button data-act="ics">Export to calendar (.ics)</button><button data-act="backup">Export backup</button><button data-act="restore">Import backup</button><p>Sign in to use the same plans on every device. Without an account they stay in this browser. Reminders appear 10 minutes before, ${inExtension ? 'even when Planmint is closed' : 'while this page is open'}. <a href="https://planmint.vercel.app/privacy.html" target="_blank" rel="noopener">Privacy</a></p>`;
+  if (open) m.innerHTML = `<button data-act="home">Start screen</button><button data-act="name">Your name: ${esc(state.me.name || 'not set')}</button>${canExtend ? '<button data-act="install">Get the Chrome extension</button>' : ''}<button data-act="remind">${inExtension ? 'Reminders' : 'Meeting reminders'}: ${state.remind ? 'on' : 'off'}</button><button data-act="ics">Export to calendar (.ics)</button><button data-act="backup">Export backup</button><button data-act="restore">Import backup</button><p>Sign in to use the same plans on every device. Without an account they stay in this browser. Reminders appear 10 minutes before, ${inExtension ? 'even when Planmint is closed' : 'while this page is open'}. <a href="https://planmint.vercel.app/privacy.html" target="_blank" rel="noopener">Privacy</a></p>`;
 }
 function download(name, text, type) {
   const u = URL.createObjectURL(new Blob([text], { type })), a = Object.assign(document.createElement('a'), { href: u, download: name });
@@ -450,12 +456,13 @@ const ACT = {
   goal: (d, el) => { state.goals = state.goals.map((g) => (g.id === d.id ? { ...g, done: el.checked } : g)); commit(); },
   delGoal: (d) => change(() => { state.goals = state.goals.filter((g) => g.id !== d.id); }, 'Goal removed'),
   focus: (d) => { const i = byId(d.id); if (!i) return; focus = { id: i.id, end: Date.now() + 25 * 6e4 }; saveFocus(); if (i.status !== 'ongoing') state.items = L.setStatus(state.items, i.id, 'ongoing', today()); commit(); },
-  focusPause: () => { focus = focus.end ? { id: focus.id, left: focus.end - Date.now() } : { id: focus.id, end: Date.now() + focus.left }; saveFocus(); tickTimer(new Date()); },
+  focusPause: () => { focus = focus.end ? { id: focus.id, left: focus.end - Date.now() } : { id: focus.id, end: Date.now() + focus.left }; saveFocus(); view === 'home' ? render() : tickTimer(new Date()); },
   focusStop: () => { focus = null; saveFocus(); render(); },
   clearSamples: () => change(() => { for (const k of ['items', 'habits', 'goals']) state[k] = state[k].filter((x) => !x.sample); }, 'Samples cleared'),
   undo: () => { const f = undoFn; undoFn = null; f?.(); },
   install: () => { menu(false); openInstall(); },
   copyExt: (d, el) => navigator.clipboard.writeText('chrome://extensions').then(() => { el.textContent = 'Copied'; setTimeout(() => { el.textContent = 'chrome://extensions'; }, 1500); }, () => getSelection().selectAllChildren(el)),
+  links: () => home.editLinks(), home: () => { menu(false); go('home'); }, planner: () => go('day', today()),
   name: () => { menu(false); openName(); }, search: openFinder, account: () => { menu(false); account.open(); }, menu: () => menu($('#menu').hidden),
   remind: async () => {
     menu(false);
@@ -491,7 +498,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') menu(false);
   if (e.target.closest('input,textarea,select,dialog') || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key >= '1' && e.key <= '4') go(VIEWS[e.key - 1][0]);
-  else if (e.key === '/') { e.preventDefault(); $('#q').focus(); }
+  else if (e.key === '/') { e.preventDefault(); $(view === 'home' ? '#hs, #hq' : '#q')?.focus(); }
 });
 
 /* ---------- quick add ---------- */
@@ -541,7 +548,7 @@ document.addEventListener('drop', (e) => {
 });
 
 /* ---------- account ---------- */
-const typing = () => !!document.activeElement?.closest('#view input:not([type=checkbox]), #view textarea');
+const typing = () => !!document.activeElement?.closest('#view input:not([type=checkbox]), #view textarea, #home input');
 // Background redraws wait while someone is typing, dragging or mid-press, so nothing is swapped out under them.
 let pressed = false, waiting = false;
 function refresh() { waiting = !!dragging || pressed || typing(); if (!waiting) render(); }
@@ -561,6 +568,12 @@ account = createAccount({
   clearDevice: () => { state = { ...L.cleanState({}), remind: state.remind }; focus = null; saveFocus(); undoFn = null; $('#toast').classList.remove('on'); save(); render(); },
 });
 
+/* ---------- start screen ---------- */
+const home = createHome({
+  $, esc, clock, link, toast, commit, getState: () => state, getFocus: () => focus,
+  begin: (id) => { state.items = L.setStatus(state.items, id, 'ongoing', today()); commit(); },
+});
+
 /* ---------- clock ---------- */
 const told = new Set(); let minute = new Date().getMinutes();
 setInterval(() => {
@@ -575,7 +588,7 @@ setInterval(() => {
 }, 1000);
 window.addEventListener('storage', (e) => { if (e.key === KEY && e.newValue) { state = load(); render(); } });
 window.addEventListener('focus', refresh); // the device may have changed time zone
-window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (VIEWS.some((x) => x[0] === v) && v !== view) { view = v; render(); } });
+window.addEventListener('hashchange', () => { const v = fromHash(); if (v !== view) { view = v; render(); } });
 render();
 mirror(state, focus);
 inbox((items) => { state = load(); state.items.push(...items.filter((n) => !state.items.some((i) => i.id === n.id))); save(); refresh(); return !saveFailed; });

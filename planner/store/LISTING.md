@@ -13,7 +13,13 @@ Upload first: `planmint-new-tab.zip` (in the `planner` folder). The name and sho
 
 ### Description
 
-Planmint is a planner that works wherever you are in Chrome. Save what you are reading as a task, get reminded before meetings, and see your whole day when you open a new tab.
+Planmint is a planner that works wherever you are in Chrome. Save what you are reading as a task, get reminded before meetings, and start every new tab with a calm page and one clear focus.
+
+A CALM NEW TAB
+• The time, a greeting with your name, and one question: what is your main focus today?
+• A new landscape, mantra and quote each day
+• Shortcuts to your favourite sites, and search with the search engine you already use
+• One click to your full planner
 
 ON ANY PAGE
 • Click the Planmint button to add a task, tick one off or join your next meeting
@@ -35,10 +41,6 @@ GET IT DONE
 • A 25-minute focus timer for the task you are on
 • Habits, weekly goals and a notes box for each day
 • Every finished item adds a colourful shape to your page
-
-START WELL
-• A greeting with your name, morning, afternoon and evening
-• A new mantra and a new quote each day
 
 USE IT ANYWHERE
 Planmint works offline and without an account. Create a free account, with no email needed, and your plans sync to planmint.vercel.app and your other devices, shown in each device's own time zone.
@@ -73,6 +75,7 @@ Planmint is a personal planner: it lets the user save, view and be reminded of t
 - **alarms:** Checks once a minute for a meeting or task that is about to start, and ends the focus timer on time.
 - **contextMenus:** Adds the right-click items that save selected text, a link or a page as a task.
 - **notifications:** Shows reminders 10 minutes before a meeting or timed task, when focus time ends, and when something is saved.
+- **search:** Sends what the user types in the new tab's search box to their own default search engine.
 - **storage:** Keeps plans on the device so reminders and the toolbar count work with no page open.
 
 ### Host permission justification (planmint.vercel.app)
