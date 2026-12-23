@@ -393,6 +393,21 @@ function openFinder() {
   };
   $('#finder').showModal();
 }
+// The extension opens this page with ?newtab. It only runs in desktop browsers built on Chromium.
+const fromNewTab = new URLSearchParams(location.search).has('newtab');
+if (fromNewTab) history.replaceState(null, '', location.pathname + location.hash);
+const canExtend = !fromNewTab && !!navigator.userAgentData?.brands.some((b) => b.brand === 'Chromium') && !navigator.userAgentData.mobile;
+function openInstall() {
+  $('#installer').innerHTML = `<form method="dialog"><button class="x shut" type="button" data-act="shut" aria-label="Close">&times;</button><h2>Planmint on every new tab</h2>
+    <p>Add the Chrome extension and your day is there each time you open a tab. It takes about a minute.</p>
+    <ol class="how"><li><a class="btn dark" href="planmint-new-tab.zip" download autofocus>Download the extension</a><p>Then unzip it: double-click on a Mac, or right-click and choose Extract All on Windows. Keep the folder, because Chrome runs the extension from it.</p></li>
+    <li>Click <button type="button" class="tag mono" data-act="copyExt" title="Copy">chrome://extensions</button> to copy it, then paste it into the address bar and press Enter.</li>
+    <li>Turn on <b>Developer mode</b>, at the top right.</li>
+    <li>Click <b>Load unpacked</b> and choose the unzipped folder.</li>
+    <li>Open a new tab. If Chrome asks about the change, choose <b>Keep it</b>.</li></ol>
+    <p class="muted">The extension only opens Planmint. It cannot see your browsing. To stop using it, remove it on the same page.</p></form>`;
+  $('#installer').showModal();
+}
 function openName() {
   $('#namer').innerHTML = `<form method="dialog"><button class="x shut" type="button" data-act="shut" aria-label="Close">&times;</button><h2><label for="myName">What should we call you?</label></h2><input id="myName" maxlength="40" autocomplete="given-name" placeholder="Your first name" value="${esc(state.me.name || '')}" autofocus><p class="muted">Used only to greet you. Leave it empty for no name.</p><div class="acts"><button class="btn dark">Save</button></div></form>`;
   $('#namer form').onsubmit = () => { const name = $('#myName').value.trim(); state.me = name ? { name } : {}; commit(); };
@@ -400,7 +415,7 @@ function openName() {
 }
 function menu(open) {
   const m = $('#menu'); m.hidden = !open; $('#menuBtn').setAttribute('aria-expanded', open);
-  if (open) m.innerHTML = `<button data-act="name">Your name: ${esc(state.me.name || 'not set')}</button><button data-act="remind">Meeting reminders: ${state.remind ? 'on' : 'off'}</button><button data-act="ics">Export to calendar (.ics)</button><button data-act="backup">Export backup</button><button data-act="restore">Import backup</button><p>Sign in to use the same plans on every device. Without an account they stay in this browser. Reminders appear 10 minutes before, while this page is open.</p>`;
+  if (open) m.innerHTML = `<button data-act="name">Your name: ${esc(state.me.name || 'not set')}</button>${canExtend ? '<button data-act="install">Show on every new tab</button>' : ''}<button data-act="remind">Meeting reminders: ${state.remind ? 'on' : 'off'}</button><button data-act="ics">Export to calendar (.ics)</button><button data-act="backup">Export backup</button><button data-act="restore">Import backup</button><p>Sign in to use the same plans on every device. Without an account they stay in this browser. Reminders appear 10 minutes before, while this page is open.</p>`;
 }
 function download(name, text, type) {
   const u = URL.createObjectURL(new Blob([text], { type })), a = Object.assign(document.createElement('a'), { href: u, download: name });
@@ -438,6 +453,8 @@ const ACT = {
   focusStop: () => { focus = null; saveFocus(); render(); },
   clearSamples: () => change(() => { for (const k of ['items', 'habits', 'goals']) state[k] = state[k].filter((x) => !x.sample); }, 'Samples cleared'),
   undo: () => { const f = undoFn; undoFn = null; f?.(); },
+  install: () => { menu(false); openInstall(); },
+  copyExt: (d, el) => navigator.clipboard.writeText('chrome://extensions').then(() => { el.textContent = 'Copied'; setTimeout(() => { el.textContent = 'chrome://extensions'; }, 1500); }, () => getSelection().selectAllChildren(el)),
   name: () => { menu(false); openName(); }, search: openFinder, account: () => { menu(false); account.open(); }, menu: () => menu($('#menu').hidden),
   remind: async () => {
     menu(false);
@@ -456,7 +473,7 @@ document.addEventListener('click', (e) => {
   if (el) return ACT[el.dataset.act](el.dataset, el);
   const slot = e.target.closest('[data-slot]');
   if (slot) openNew({ kind: 'meeting', date: slot.dataset.slot, time: slotTime(slot, e.clientY) });
-  if (e.target.matches('dialog')) { const r = e.target.getBoundingClientRect(); if (['finder', 'account', 'namer'].includes(e.target.id) && !e.target.querySelector('.code') && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) e.target.close(); }
+  if (e.target.matches('dialog')) { const r = e.target.getBoundingClientRect(); if (['finder', 'account', 'namer', 'installer'].includes(e.target.id) && !e.target.querySelector('.code') && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) e.target.close(); }
 });
 document.addEventListener('submit', (e) => {
   const k = e.target.dataset.form; if (!k) return;

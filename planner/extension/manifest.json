@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Planmint new tab",
+  "version": "1.0.0",
+  "description": "Plan less. Do more. Your day, your tasks and a daily quote on every new tab.",
+  "homepage_url": "https://planmint.vercel.app",
+  "icons": { "16": "icon-16.png", "48": "icon-48.png", "128": "icon-128.png" },
+  "chrome_url_overrides": { "newtab": "newtab.html" }
+}
