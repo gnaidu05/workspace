@@ -275,6 +275,7 @@ export function cleanItem(x) {
     dur: Math.max(5, Math.min(1440, Math.round(+x.dur) || 30)),
     area: Object.hasOwn(AREAS, x.area) ? x.area : 'personal',
     important: !!x.important,
+    main: !!x.main, // chosen the evening before as the main focus of its date
     repeat: date && Object.hasOwn(REPEATS, x.repeat) ? x.repeat : 'none',
     status: ['pending', 'ongoing', 'done'].includes(x.status) ? x.status : 'pending',
     place: str(x.place, 500), notes: str(x.notes, 5000),

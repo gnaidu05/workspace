@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Planmint: tasks, reminders and new tab",
   "short_name": "Planmint",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "Save any page as a task, get reminded before meetings, and see your day on every new tab. Plan less. Do more.",
   "homepage_url": "https://planmint.vercel.app",
   "minimum_chrome_version": "116",

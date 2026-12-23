@@ -17,7 +17,8 @@ Planmint is a planner that works wherever you are in Chrome. Save what you are r
 
 A CALM NEW TAB
 • The time, a greeting with your name, and one question: what is your main focus today?
-• A new landscape, mantra and quote each day
+• In the evening, choose tomorrow's focus and it is waiting for you in the morning
+• A new landscape, mantra and quote each day, with a night sky after 7pm
 • Shortcuts to your favourite sites, and search with the search engine you already use
 • One click to your full planner
 

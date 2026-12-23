@@ -120,3 +120,7 @@ test('shortcuts sync, and only web addresses are kept', () => {
   assert.deepEqual(L.mergeDocs(doc(l('a')), doc(l('a'), l('b')), doc(l('c'))).links.map((x) => x.id).sort(), ['b', 'c']);
   assert.deepEqual(L.mergeStates({ items: [], habits: [], goals: [], notes: {} }, doc(l('a')), doc()).links, [l('a')]);
 });
+test("tomorrow's focus is remembered and syncs", () => {
+  const i = L.cleanItem({ title: 'Plan', date: T, main: true });
+  assert.equal(L.cleanDoc({ items: [i] }).items[0].main, true); assert.equal(L.cleanItem({ title: 'x' }).main, false);
+});
