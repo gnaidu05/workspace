@@ -128,10 +128,11 @@ export function createAccount({ esc, toast, getState, reload, setDoc, clearDevic
     if (at === 'remove') { await forget(); toast('Account deleted'); } else await entered(r);
   });
   box.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-go],[data-do]'); if (!t || busy) return;
+    const t = e.target.closest('[data-go],[data-do]'); if (!t) return;
+    if (t.dataset.do === 'close') return box.close();
+    if (busy) return;
     if (t.dataset.go) return show(t.dataset.go);
     const what = t.dataset.do;
-    if (what === 'close') return box.close();
     if (what === 'copy') { try { await navigator.clipboard.writeText(recovery); t.textContent = 'Copied'; } catch { fail('Copying is blocked here. Select the code and copy it by hand.'); } return; }
     busy = true; t.disabled = true;
     try { if (what === 'syncNow') await sync(); else await leave(what === 'everywhere'); } finally { busy = false; t.disabled = false; }
@@ -150,5 +151,9 @@ export function createAccount({ esc, toast, getState, reload, setDoc, clearDevic
     paint();
   });
   paint(); soon(0);
-  return { changed: () => { if (readMeta()) soon(1200); }, open: () => { const m = readMeta(); show(m && !m.expired ? 'account' : 'signin'); } };
+  return { changed: () => {
+    const m = readMeta(); if (!m) return;
+    if (status === 'idle' && !m.expired && dirty(m)) { status = 'saving'; paint(); } // never claim synced while an edit is waiting
+    soon(1200);
+  }, open: () => { const m = readMeta(); show(m && !m.expired ? 'account' : 'signin'); } };
 }
