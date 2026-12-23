@@ -124,7 +124,7 @@ function headerHTML(now) {
   $('#heading').innerHTML = `<h1>${main} <span class="mark">${mark}</span></h1>
     <div class="step">${unit ? `<button class="btn small" data-act="move" data-n="-1" data-f="prev" aria-label="Previous ${unit}">Back</button>
     <button class="btn small" data-act="move" data-n="1" data-f="next" aria-label="Next ${unit}">Next</button>` : ''}
-    ${away ? '<button class="btn small yellow" data-act="today" data-f="today">Go to today</button>' : ''}${sub ? `<span class="muted">${sub}</span>` : ''}<span class="muted" title="Times are shown in this device&#39;s time zone, ${esc(zone())}">${clock(fromMin(now.getHours() * 60 + now.getMinutes()))} in ${esc(zoneName(zone()))}</span></div>`;
+    ${away ? '<button class="btn small yellow" data-act="today" data-f="today">Go to today</button>' : ''}${sub ? `<span class="muted">${sub}</span>` : ''}<span class="muted" title="Times are shown in this device&#39;s time zone, ${esc(zone())}">${clock(fromMin(now.getHours() * 60 + now.getMinutes()))} ${esc(zoneName(zone(), +now))}</span></div>`;
   const day = view === 'day' ? cursor : t, done = doneOnDay(day, now);
   const dots = (x, y) => Array.from({ length: 24 }, (_, i) => `<circle cx="${x + (i % 6) * 20}" cy="${y + Math.floor(i / 6) * 20}" r="4"/>`).join('');
   $('#art').innerHTML = `<svg viewBox="0 0 720 300" preserveAspectRatio="xMaxYMax slice" role="img" aria-label="${done.length} finished ${day === t ? 'today' : 'that day'}, one shape for each">
@@ -334,11 +334,11 @@ function openEditor(item, ds) {
   const away = item.time && item.tz && item.tz !== zone();
   const i = editing.shown = item.date ? L.firstLocal(item, zone()) : item, opt = (o, v) => Object.entries(o).map(([k, n]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${n.name || n}</option>`).join('');
   const series = i.kind === 'meeting' && i.repeat !== 'none' && !editing.isNew;
-  $('#editor').innerHTML = `<form id="ed" method="dialog" novalidate><h2>${editing.isNew ? 'New' : 'Edit'} <span id="kindWord">${i.kind}</span></h2>
+  $('#editor').innerHTML = `<form id="ed" method="dialog" novalidate><button class="x shut" type="button" data-act="shut" aria-label="Close">&times;</button><h2>${editing.isNew ? 'New' : 'Edit'} <span id="kindWord">${i.kind}</span></h2>
     <div class="seg" role="radiogroup" aria-label="Type">${['task', 'meeting'].map((k) => `<label><input type="radio" name="kind" value="${k}" ${i.kind === k ? 'checked' : ''}><span>${k === 'task' ? 'Task' : 'Meeting'}</span></label>`).join('')}</div>
     <label class="fld">Title<input name="title" maxlength="200" value="${esc(i.title)}" autofocus></label>
     <div class="row"><label class="fld">Date<input type="date" name="date" value="${i.date}"></label><label class="fld">Time<input type="time" name="time" value="${i.time}"></label><label class="fld">Minutes<input type="number" name="dur" min="5" max="1440" step="5" value="${i.dur}"></label></div>
-    ${away ? `<p class="muted">Set for ${clock(item.time)} in ${esc(zoneName(item.tz))}. Shown here in ${esc(zoneName(zone()))} time.</p>` : ''}
+    ${away ? `<p class="muted">Set for ${clock(item.time)} ${esc(zoneName(item.tz, L.instant(item.date, item.time, item.tz)))}. Shown here in ${esc(zoneName(zone(), L.instant(item.date, item.time, item.tz)))}.</p>` : ''}
     <div class="row"><label class="fld">Area<select name="area">${opt(AREAS, i.area)}</select></label><label class="fld">Repeat<select name="repeat">${opt(REPEATS, i.repeat)}</select></label><label class="fld only-task">Status<select name="status">${opt(STATUS, i.status)}</select></label></div>
     <label class="fld only-meeting">Place or link<input name="place" maxlength="500" value="${esc(i.place)}"></label>
     <label class="fld only-task">Steps, one per line<textarea name="steps" rows="3">${esc(i.steps.map((s) => s.text).join('\n'))}</textarea></label>
@@ -374,8 +374,8 @@ const openNew = (o) => openEditor({ ...blank(o), title: '' });
 
 /* ---------- search, menu, files ---------- */
 function openFinder() {
-  $('#finder').innerHTML = '<form method="dialog"><h2><label for="fq">Search</label></h2><input id="fq" type="search" placeholder="Title, place, note or area" autocomplete="off" autofocus><ul id="hits" class="cards one"></ul><button class="btn">Close</button></form>';
-  $('#finder form').addEventListener('submit', (e) => { if (e.submitter?.matches(':focus') === false) e.preventDefault(); });
+  $('#finder').innerHTML = '<form method="dialog"><button class="x shut" type="button" data-act="shut" aria-label="Close">&times;</button><h2><label for="fq">Search</label></h2><input id="fq" type="search" placeholder="Title, place, note or area" autocomplete="off" autofocus><ul id="hits" class="cards one"></ul></form>';
+  $('#finder form').addEventListener('submit', (e) => e.preventDefault());
   $('#fq').oninput = () => {
     const q = $('#fq').value.trim().toLowerCase(), now = new Date();
     const hit = q ? state.items.map((i) => (i.date ? L.firstLocal(i, zone()) : i)).filter((i) => [i.title, i.place, i.notes, AREAS[i.area].name, ...i.steps.map((s) => s.text)].join('\n').toLowerCase().includes(q)).sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 30) : [];
@@ -408,6 +408,7 @@ const ACT = {
   edit: (d) => { const i = byId(d.id); if (i) { $('#finder').close(); openEditor(i, d.ds); } },
   new: () => openNew({ date: cursor }),
   newMeeting: () => openNew({ kind: 'meeting', date: cursor, time: fromMin(Math.min(1380, (new Date().getHours() + 1) * 60)) }),
+  shut: (d, el) => el.closest('dialog').close(),
   closeEd: () => $('#editor').close(),
   del: () => { const { item } = editing; $('#editor').close(); change(() => { state.items = state.items.filter((i) => i.id !== item.id); }, `Deleted: ${item.title}`); },
   skip: () => { const { item, ds } = editing, occ = L.itemsOn([item], ds)[0]?.occ || ds; $('#editor').close(); change(() => { state.items = state.items.map((i) => (i.id === item.id ? { ...i, skip: [...i.skip, occ] } : i)); }, `Skipped ${item.title} on ${short(ds)}`); },
@@ -440,7 +441,7 @@ document.addEventListener('click', (e) => {
   if (el) return ACT[el.dataset.act](el.dataset, el);
   const slot = e.target.closest('[data-slot]');
   if (slot) openNew({ kind: 'meeting', date: slot.dataset.slot, time: slotTime(slot, e.clientY) });
-  if (e.target.matches('dialog')) { const r = e.target.getBoundingClientRect(); if (e.target.id === 'finder' && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) e.target.close(); }
+  if (e.target.matches('dialog')) { const r = e.target.getBoundingClientRect(); if (['finder', 'account'].includes(e.target.id) && !e.target.querySelector('.code') && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) e.target.close(); }
 });
 document.addEventListener('submit', (e) => {
   const k = e.target.dataset.form; if (!k) return;
@@ -508,11 +509,18 @@ document.addEventListener('drop', (e) => {
 
 /* ---------- account ---------- */
 const typing = () => !!document.activeElement?.closest('#view input:not([type=checkbox]), #view textarea');
+// Background redraws wait while someone is typing, dragging or mid-press, so nothing is swapped out under them.
+let pressed = false, waiting = false;
+function refresh() { waiting = !!dragging || pressed || typing(); if (!waiting) render(); }
+const settle = () => setTimeout(() => { if (waiting) refresh(); });
+document.addEventListener('pointerdown', () => { pressed = true; }, true);
+for (const n of ['pointerup', 'pointercancel', 'dragend']) document.addEventListener(n, () => { pressed = false; settle(); }, true);
+document.addEventListener('focusout', settle);
 function setDoc(doc) { // plans arriving from the account
   state = stamp({ ...state, ...doc }); save();
   const n = $('#note');
   if (n && n === document.activeElement) { const v = state.notes[n.dataset.ds] || ''; if (n.value !== v) { const at = n.selectionStart; n.value = v; n.setSelectionRange(at, at); } }
-  if (!dragging && !typing()) render();
+  refresh();
 }
 account = createAccount({
   esc, toast, setDoc, getState: () => state, storageOk: () => !saveFailed,
@@ -530,9 +538,9 @@ setInterval(() => {
     if (n) { const left = toDate(n.ds, n.item.time) - now, k = n.item.id + n.ds + n.item.time; if (left <= 6e5 && !told.has(k)) { told.add(k); notify(`Starts in ${Math.ceil(left / 6e4)} min`, n.item.title); } }
   }
   const t = today(); if (t !== lastToday) { if (cursor === lastToday) cursor = t; lastToday = t; }
-  if (!dragging && !typing() && $('#menu').hidden) render();
+  if ($('#menu').hidden) refresh();
 }, 1000);
 window.addEventListener('storage', (e) => { if (e.key === KEY && e.newValue) { state = load(); render(); } });
-window.addEventListener('focus', () => { if (!dragging && !typing()) render(); }); // the device may have changed time zone
+window.addEventListener('focus', refresh); // the device may have changed time zone
 window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (VIEWS.some((x) => x[0] === v) && v !== view) { view = v; render(); } });
 render();

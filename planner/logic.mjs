@@ -54,9 +54,16 @@ function zoneFormat(tz) {
   return zones.get(tz);
 }
 export const isZone = (tz) => typeof tz === 'string' && tz.length > 0 && tz.length < 64 && !!zoneFormat(tz);
-// Browsers still report some cities by names that have since changed.
-const RENAMED = { Calcutta: 'Kolkata', Saigon: 'Ho Chi Minh City', Katmandu: 'Kathmandu', Rangoon: 'Yangon', Kiev: 'Kyiv' };
-export const zoneName = (tz) => { const c = tz.split('/').pop().replace(/_/g, ' '); return RENAMED[c] || c; };
+// The short name people use (IST, GMT, EST), at that moment, since summer time changes it.
+// Browsers only know a zone's short name in the English of places that use it, so ask a few.
+const ENGLISH = ['en-US', 'en-GB', 'en-IN', 'en-AU', 'en-ZA'];
+const NO_SUMMER_TIME = { 'Asia/Tokyo': 'JST', 'Asia/Seoul': 'KST', 'Asia/Singapore': 'SGT', 'Asia/Hong_Kong': 'HKT', 'Asia/Karachi': 'PKT', 'Asia/Manila': 'PHT', 'Asia/Jakarta': 'WIB' };
+export function zoneName(tz, ms = Date.now()) {
+  if (NO_SUMMER_TIME[tz]) return NO_SUMMER_TIME[tz];
+  const names = ENGLISH.map((l) => new Intl.DateTimeFormat(l, { timeZone: tz, timeZoneName: 'short' }).formatToParts(ms).find((p) => p.type === 'timeZoneName').value);
+  const n = names.find((s) => !/\d/.test(s)) || names[0]; // no common name: GMT+5:45
+  return n === 'GMT+0' ? 'GMT' : n; // how Chrome writes London in winter
+}
 export const deviceZone = () => new Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 export function wallAt(ms, tz) {
   const p = Object.fromEntries(zoneFormat(tz).formatToParts(ms).map((x) => [x.type, +x.value]));

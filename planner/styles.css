@@ -244,3 +244,7 @@ dialog .seg{justify-self:start;position:relative}
 @media (max-width:640px){.tools{gap:5px}.tools .btn{padding:4px 11px}.bar{gap:8px}.brand{gap:7px;font-size:19px}}
 @media (max-width:420px){.brand img{display:none}}
 .ghost{stroke:var(--muted);stroke-width:2.5;stroke-dasharray:7 7;stroke-linejoin:round;opacity:.6}
+dialog form{position:relative}
+dialog h2{padding-right:52px}
+.shut{position:absolute;top:-6px;right:-6px;z-index:1;display:grid;place-items:center;width:44px;height:44px;border:var(--line);background:var(--white);color:var(--ink);font-size:26px}
+.shut:hover{background:var(--pink)}

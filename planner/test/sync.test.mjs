@@ -66,3 +66,8 @@ test('samples and device settings never leave the device; order does not matter'
   assert.deepEqual([d.items.length, 'remind' in d], [2, false]);
   assert.ok(L.sameDoc(d, { ...d, items: [...d.items].reverse() }));
 });
+test('zones use their short names, following summer time', () => {
+  const winter = Date.UTC(2026, 11, 23), summer = Date.UTC(2026, 6, 1), z = (tz, ms = winter) => L.zoneName(tz, ms);
+  assert.deepEqual(['Asia/Calcutta', 'Asia/Kolkata', 'Europe/London', 'America/New_York', 'Asia/Tokyo', 'UTC', 'Asia/Kathmandu'].map((t) => z(t)), ['IST', 'IST', 'GMT', 'EST', 'JST', 'UTC', 'GMT+5:45']);
+  assert.deepEqual([z('Europe/London', summer), z('America/New_York', summer)], ['BST', 'EDT']);
+});

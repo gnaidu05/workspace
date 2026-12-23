@@ -80,9 +80,8 @@ test('without a database it says so', async () => {
   assert.deepEqual([r.status, (await r.json()).configured], [503, false]);
 });
 test('the form explains sign-up mistakes before sending anything', async () => {
-  const { credentialProblem: p, zoneName } = await import('../logic.mjs');
+  const { credentialProblem: p } = await import('../logic.mjs');
   assert.deepEqual([p('ann', 'long enough 1'), p(' Ann ', 'long enough 1')], ['', '']);
   assert.match(p('ann lee', 'long enough 1'), /username/);
   assert.match(p('ann', 'short'), /10 characters/);
-  assert.deepEqual([zoneName('Asia/Calcutta'), zoneName('America/New_York')], ['Kolkata', 'New York']);
 });

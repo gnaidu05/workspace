@@ -6,7 +6,7 @@ const ACTIVE = 30e3, IDLE = 15 * 60e3; // Checking less often when nobody is the
 
 export function createAccount({ esc, toast, getState, reload, setDoc, clearDevice, storageOk }) {
   const box = document.querySelector('#account'), btn = document.querySelector('#acctBtn');
-  let on = false, status = 'idle', busy = false, timer = null, lastTouch = Date.now(), lastSync = 0, recovery = '';
+  let on = false, status = 'saving', /* until the first check says otherwise */ busy = false, timer = null, lastTouch = Date.now(), recovery = '';
 
   const readMeta = () => {
     try { const m = JSON.parse(localStorage.getItem(META)); return m?.user?.id ? { user: m.user, rev: m.rev, base: cleanDoc(m.base), expired: !!m.expired } : null; } catch { return null; }
@@ -33,7 +33,7 @@ export function createAccount({ esc, toast, getState, reload, setDoc, clearDevic
     btn.title = m ? `Signed in as ${m.user.name}` : '';
     const line = box.querySelector('#syncLine'); if (line && m) line.textContent = describe(m);
   }
-  const describe = (m) => (m.expired ? 'Your sign-in ran out. Sign in again to keep syncing.' : { idle: lastSync ? 'Everything is synced.' : 'Checking for changes.', saving: 'Syncing your changes.', offline: 'You are offline. Changes are saved here and will sync when you are back.', problem: 'The last sync did not work. It will try again shortly.' }[status]);
+  const describe = (m) => (m.expired ? 'Your sign-in ran out. Sign in again to keep syncing.' : { idle: 'Everything is synced.', saving: 'Syncing your plans.', offline: 'You are offline. Changes are saved here and will sync when you are back.', problem: 'The last sync did not work. It will try again shortly.' }[status]);
 
   async function sync() {
     if (!readMeta() || readMeta().expired) return false;
@@ -55,7 +55,7 @@ export function createAccount({ esc, toast, getState, reload, setDoc, clearDevic
           if (!sameDoc(merged, mine())) setDoc(merged);
           writeMeta({ ...m, rev: r.rev, base: theirs });
         } else if (r.saved) writeMeta({ ...m, rev: r.rev, base: sent });
-        if (!dirty()) { status = 'idle'; lastSync = Date.now(); paint(); return true; }
+        if (!dirty()) { status = 'idle'; paint(); return true; }
       }
       return false;
     }).catch(() => { status = 'problem'; paint(); return false; });
@@ -82,7 +82,7 @@ export function createAccount({ esc, toast, getState, reload, setDoc, clearDevic
     code: () => `<h2>Save your recovery code</h2><p>This is the only way back in if you forget your password. It is shown once.</p><output class="code">${esc(recovery)}</output>
       <p class="err" role="alert"></p><div class="acts"><button class="btn" type="button" data-do="copy">Copy code</button><button class="btn dark">I saved it</button></div>`,
     account: () => { const m = readMeta(); return `<h2>${esc(m.user.name)}</h2><p id="syncLine" role="status">${describe(m)}</p>
-      <p class="err" role="alert"></p><div class="acts"><button class="btn dark" type="button" data-do="syncNow">Sync now</button><button class="btn" type="button" data-do="signout">Sign out</button><button class="btn" type="button" data-do="close">Close</button></div>
+      <p class="err" role="alert"></p><div class="acts"><button class="btn dark" type="button" data-do="syncNow">Sync now</button><button class="btn" type="button" data-do="signout">Sign out</button></div>
       <p class="muted">Signing out removes your plans from this device. They stay in your account.</p>
       <div class="acts"><button class="linkish" type="button" data-do="everywhere">Sign out on every device</button><button class="linkish" type="button" data-go="remove">Delete account</button></div>`; },
     remove: () => `<h2>Delete account</h2><p>This deletes your account and every synced plan, on all devices. It cannot be undone.</p>${field('Password', 'password', 'password', 'current-password')}
@@ -91,15 +91,16 @@ export function createAccount({ esc, toast, getState, reload, setDoc, clearDevic
   let screen = '';
   function show(name) {
     screen = name;
-    box.innerHTML = `<form novalidate>${SCREENS[name]()}</form>`;
+    box.innerHTML = `<form novalidate>${name === 'code' ? '' : '<button class="x shut" type="button" data-act="shut" aria-label="Close">&times;</button>'}${SCREENS[name]()}</form>`;
     if (!box.open) box.showModal();
-    (box.querySelector('input:not([value]),input[value=""]') || box.querySelector('button')).focus();
+    (box.querySelector('input:not([value]),input[value=""]') || box.querySelector('.btn')).focus();
   }
   const fail = (msg) => { const e = box.querySelector('.err'); if (e) e.textContent = msg; };
 
   async function entered(r) {
     const old = readMeta();
     await locked(async () => writeMeta(old?.user.id === r.user.id ? { ...old, expired: false } : { user: r.user, rev: -1, base: cleanDoc({}) }));
+    status = 'saving';
     setDoc(mine()); // drops the samples
     recovery = r.recovery || '';
     if (recovery) show('code'); else box.close();
@@ -112,7 +113,7 @@ export function createAccount({ esc, toast, getState, reload, setDoc, clearDevic
     if (r.status !== 200) return fail(r.error);
     await forget(); toast('Signed out');
   }
-  async function forget() { await locked(async () => { writeMeta(null); clearDevice(); }); clearTimeout(timer); lastSync = 0; status = 'idle'; box.close(); paint(); }
+  async function forget() { await locked(async () => { writeMeta(null); clearDevice(); }); clearTimeout(timer); status = 'saving'; box.close(); paint(); }
 
   box.addEventListener('submit', async (e) => {
     e.preventDefault(); if (busy) return;
@@ -131,7 +132,6 @@ export function createAccount({ esc, toast, getState, reload, setDoc, clearDevic
   });
   box.addEventListener('click', async (e) => {
     const t = e.target.closest('[data-go],[data-do]'); if (!t) return;
-    if (t.dataset.do === 'close') return box.close();
     if (busy) return;
     if (t.dataset.go) return show(t.dataset.go);
     const what = t.dataset.do;
