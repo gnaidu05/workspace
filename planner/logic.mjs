@@ -242,6 +242,19 @@ export function parseQuick(text, today) {
   return r;
 }
 
+// Turns something saved from a web page into a plan. A day or time in the selected words is used;
+// anything less clear keeps the words exactly as they were and goes to today.
+export function capture({ text = '', title = '', url = '' }, today, zone) {
+  text = text.replace(/\s+/g, ' ').trim();
+  const r = text && text.length <= 160 ? parseQuick(text.replace(/[,;.](?=\s|$)/g, ' '), today) : {};
+  const clear = r.title && r.repeat === 'none' && (r.date || r.time);
+  const plain = text || title.trim() || url.replace(/^https?:\/\/(www\.)?/, '');
+  return cleanItem({
+    ...(clear ? { ...r, kind: r.time ? r.kind : 'task' } : { title: plain.length > 120 ? `${plain.slice(0, 119)}…` : plain, date: today }),
+    notes: plain.length > 120 || clear ? plain : '', place: url.length <= 500 ? url : '', tz: zone,
+  });
+}
+
 /* ---------- stored data ---------- */
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');

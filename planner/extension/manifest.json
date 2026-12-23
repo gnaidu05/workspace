@@ -1,12 +1,42 @@
 {
   "manifest_version": 3,
-  "name": "Planmint: planner on every new tab",
+  "name": "Planmint: tasks, reminders and new tab",
   "short_name": "Planmint",
-  "version": "1.1.0",
-  "description": "Plan less. Do more. Your meetings, tasks, habits and a daily quote on every new tab.",
+  "version": "1.2.0",
+  "description": "Save any page as a task, get reminded before meetings, and see your day on every new tab. Plan less. Do more.",
   "homepage_url": "https://planmint.vercel.app",
-  "minimum_chrome_version": "110",
-  "icons": { "16": "icon-16.png", "48": "icon-48.png", "128": "icon-128.png" },
-  "chrome_url_overrides": { "newtab": "index.html" },
-  "host_permissions": ["https://planmint.vercel.app/*"]
+  "minimum_chrome_version": "116",
+  "icons": {
+    "16": "icon-16.png",
+    "48": "icon-48.png",
+    "128": "icon-128.png"
+  },
+  "chrome_url_overrides": {
+    "newtab": "index.html"
+  },
+  "host_permissions": [
+    "https://planmint.vercel.app/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Planmint"
+  },
+  "permissions": [
+    "activeTab",
+    "alarms",
+    "contextMenus",
+    "notifications",
+    "storage"
+  ],
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+P"
+      }
+    }
+  }
 }

@@ -101,6 +101,16 @@ test('the name is cleaned and merges between devices', () => {
 });
 test('the packed extension matches its source', () => {
   const root = new URL('../', import.meta.url), zip = readFileSync(new URL('planmint-new-tab.zip', root)); // stored uncompressed, so bytes can be compared
-  const files = ['app.mjs', 'logic.mjs', 'words.mjs', 'account-ui.mjs', 'styles.css', 'icon.svg', ...['extension', 'fonts'].flatMap((d) => readdirSync(new URL(`${d}/`, root)).map((f) => `${d}/${f}`))];
+  const files = ['app.mjs', 'logic.mjs', 'words.mjs', 'bridge.mjs', 'account-ui.mjs', 'styles.css', 'icon.svg', ...['extension', 'fonts'].flatMap((d) => readdirSync(new URL(`${d}/`, root)).map((f) => `${d}/${f}`))];
   for (const f of files) assert.ok(zip.includes(readFileSync(new URL(f, root))), `${f} changed: run test/pack-extension.py`);
+});
+test('saving from a web page', () => {
+  const c = (x) => { const i = L.capture(x, T, 'UTC'); return [i.title, i.kind, i.date, i.time]; }, url = 'https://www.example.com/a';
+  assert.deepEqual(c({ text: 'Call with Dr Rao, Friday, 4pm.', url }), ['Call with Dr Rao', 'meeting', '2026-12-25', '16:00']);
+  assert.deepEqual(c({ text: 'Submit the form by  Jan 5', url })[2], '2027-01-05');
+  assert.deepEqual(c({ text: 'Weekly report, draft 2', url }), ['Weekly report, draft 2', 'task', T, '']);
+  assert.deepEqual(c({ title: 'Monday meeting tips at 5pm', url }), ['Monday meeting tips at 5pm', 'task', T, '']);
+  assert.deepEqual(c({ url }), ['example.com/a', 'task', T, '']);
+  const long = L.capture({ text: 'word '.repeat(80), url }, T, 'UTC');
+  assert.deepEqual([long.title.length, long.notes.length, long.place], [120, 399, url]);
 });

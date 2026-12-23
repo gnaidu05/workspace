@@ -1,8 +1,8 @@
 // Sign-in screens and background sync. The app passes in how to read, replace and redraw its state.
+import { inExtension } from './bridge.mjs';
 import { cleanDoc, credentialProblem, mergeDocs, sameDoc } from './logic.mjs';
 
 // Inside the Chrome extension the same files run from the extension, and only the account lives on the website.
-export const inExtension = location.protocol === 'chrome-extension:';
 const SITE = inExtension ? 'https://planmint.vercel.app' : '';
 const META = 'shapeday.sync'; // kept from the first name, like the plans it tracks
 const ACTIVE = 30e3, IDLE = 15 * 60e3; // Checking less often when nobody is there lets the free database sleep.

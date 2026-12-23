@@ -16,6 +16,6 @@ http.createServer(async (q, s) => {
     s.writeHead(r.status, Object.fromEntries(r.headers)); return s.end(await r.text());
   }
   const file = path === '/' ? 'index.html' : path.slice(1);
-  if (!/^(index\.html|privacy\.html|app\.mjs|logic\.mjs|words\.mjs|planmint-new-tab\.zip|account-ui\.mjs|styles\.css|icon\.svg|icon-\d+\.png|manifest\.webmanifest|fonts\/[\w-]+\.woff2)$/.test(file)) { s.writeHead(404); return s.end(); }
+  if (!/^(index\.html|privacy\.html|app\.mjs|logic\.mjs|words\.mjs|bridge\.mjs|planmint-new-tab\.zip|account-ui\.mjs|styles\.css|icon\.svg|icon-\d+\.png|manifest\.webmanifest|fonts\/[\w-]+\.woff2)$/.test(file)) { s.writeHead(404); return s.end(); }
   s.writeHead(200, { 'content-type': types[file.split('.').pop()] }); s.end(await readFile(new URL(`../${file}`, import.meta.url)));
 }).listen(port, () => console.log(`http://localhost:${port}`));

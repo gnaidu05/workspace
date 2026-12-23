@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Planmint</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header><span class="brand"><img src="icon.svg" alt="" width="28" height="28">Planmint</span><button class="btn small" id="acctBtn" hidden></button><button class="btn small" id="open">Open planner</button></header>
+<form id="add" autocomplete="off">
+  <label class="sr" for="q">Add a task or meeting</label>
+  <input id="q" maxlength="200" placeholder="Call Priya tomorrow 3pm" autofocus>
+  <button class="btn dark">Add</button>
+  <p id="hint" aria-live="polite"></p>
+</form>
+<button id="page" hidden><b>Add this page to today</b><span></span></button>
+<div id="next"></div>
+<h2 id="left"></h2>
+<ul id="list"></ul>
+<label class="remind"><input type="checkbox" id="remind"> Remind me 10 minutes before</label>
+<div id="toast" class="toast" role="status"></div>
+<dialog id="account"></dialog>
+<script type="module" src="popup.mjs"></script>
+</body>
+</html>

@@ -1,5 +1,6 @@
 import * as L from './logic.mjs';
-import { createAccount, inExtension } from './account-ui.mjs';
+import { createAccount } from './account-ui.mjs';
+import { inExtension, inbox, mirror } from './bridge.mjs';
 import { MANTRAS, QUOTES, pickFor } from './words.mjs';
 const { AREAS, REPEATS, ymd, toDate, addDays, toMin, fromMin } = L;
 
@@ -26,7 +27,7 @@ let state, account = null, saveFailed = false;
 function load() {
   let raw = null;
   try { raw = localStorage.getItem(KEY); } catch { /* storage blocked */ }
-  if (raw === null) return stamp(samples());
+  if (raw === null) return { ...stamp(samples()), remind: inExtension };
   try { return stamp(L.cleanState(JSON.parse(raw))); } catch {
     // Keep the unreadable copy so starting fresh does not destroy it.
     try { localStorage.setItem(KEY + '.damaged', raw); } catch { /* full */ }
@@ -38,7 +39,7 @@ function save() {
     if (!saveFailed) toast('This browser is not saving changes. Export a backup from the menu to keep them.');
     saveFailed = true;
   }
-  account?.changed();
+  mirror(state, focus); account?.changed();
 }
 const commit = () => { save(); render(); };
 
@@ -81,7 +82,7 @@ let view = VIEWS.some((v) => v[0] === location.hash.slice(1)) ? location.hash.sl
 let cursor = today(), lastToday = cursor, filter = 'all', boardArea = '', fresh = '';
 let focus = null; // {id, end} while running, {id, left} while paused
 try { const f = JSON.parse(localStorage.getItem(KEY + '.focus')); if (f && state.items.some((i) => i.id === f.id) && (f.end > 0 || f.left > 0)) focus = f; } catch { /* none */ }
-const saveFocus = () => { try { focus ? localStorage.setItem(KEY + '.focus', JSON.stringify(focus)) : localStorage.removeItem(KEY + '.focus'); } catch { /* blocked */ } };
+const saveFocus = () => { try { focus ? localStorage.setItem(KEY + '.focus', JSON.stringify(focus)) : localStorage.removeItem(KEY + '.focus'); } catch { /* blocked */ } mirror(state, focus); };
 
 const STATUS = { pending: 'Pending', ongoing: 'Ongoing', done: 'Done' };
 // One shape per status, used everywhere: circle = pending, square = ongoing, star = done.
@@ -188,8 +189,8 @@ function card(i, { ds = i.date, status = i.status, showDate = false, drag = fals
     ? `<ul class="steps">${i.steps.map((s, k) => `<li><label><input type="checkbox" data-act="stepDone" data-id="${i.id}" data-k="${k}" data-f="s-${i.id}-${k}" ${s.done ? 'checked' : ''}><span>${esc(s.text)}</span></label></li>`).join('')}</ul>`
     : `<p class="muted">${n} of ${i.steps.length} steps done</p>`;
   const btns = meeting ? (link(i.place) && status !== 'done' ? `<a class="btn small dark" href="${esc(link(i.place))}" target="_blank" rel="noopener">Join</a>` : '')
-    : status === 'pending' ? act('start', i, 'Start', 'blue') + act('done', i, 'Done')
-    : status === 'ongoing' ? act('done', i, 'Done', 'green') + (focus?.id === i.id ? '' : act('focus', i, 'Focus')) + act('reopen', i, 'Not now') : act('reopen', i, 'Reopen');
+    : (link(i.place) ? `<a class="btn small" href="${esc(link(i.place))}" target="_blank" rel="noopener" aria-label="Open link: ${esc(i.title)}">Open link</a>` : '') + (status === 'pending' ? act('start', i, 'Start', 'blue') + act('done', i, 'Done')
+    : status === 'ongoing' ? act('done', i, 'Done', 'green') + (focus?.id === i.id ? '' : act('focus', i, 'Focus')) + act('reopen', i, 'Not now') : act('reopen', i, 'Reopen'));
   return `<li class="card ${status}" ${drag ? `draggable="true" data-id="${i.id}"` : ''}>${glyph(status)}
     <div class="body"><button class="title" data-act="edit" data-id="${i.id}" data-ds="${ds}" data-f="t-${i.id}-${ds}"><span class="sr">${STATUS[status]}: </span>${esc(i.title)}</button>
     ${meta(i, showDate ? 'show' : ds)}${meeting && i.place && !link(i.place) ? `<p class="muted">${esc(i.place)}</p>` : ''}${steps}${btns ? `<div class="acts">${btns}</div>` : ''}</div></li>`;
@@ -328,6 +329,7 @@ function change(fn, msg) { // every edit that can lose something goes through he
 }
 function notify(title, body) {
   toast(`${title}: ${body}`);
+  if (inExtension) return; // its background worker sends these, even with no page open
   if (state.remind && 'Notification' in window && Notification.permission === 'granted') { try { new Notification(title, { body, icon: 'icon.svg' }); } catch { /* the toast covers it */ } }
 }
 function status(id, s) {
@@ -350,7 +352,7 @@ function openEditor(item, ds) {
     <div class="row"><label class="fld">Date<input type="date" name="date" value="${i.date}"></label><label class="fld">Time<input type="time" name="time" value="${i.time}"></label><label class="fld">Minutes<input type="number" name="dur" min="5" max="1440" step="5" value="${i.dur}"></label></div>
     ${away ? `<p class="muted">Set for ${clock(item.time)} ${esc(zoneName(item.tz, L.instant(item.date, item.time, item.tz)))}. Shown here in ${esc(zoneName(zone(), L.instant(item.date, item.time, item.tz)))}.</p>` : ''}
     <div class="row"><label class="fld">Area<select name="area">${opt(AREAS, i.area)}</select></label><label class="fld">Repeat<select name="repeat">${opt(REPEATS, i.repeat)}</select></label><label class="fld only-task">Status<select name="status">${opt(STATUS, i.status)}</select></label></div>
-    <label class="fld only-meeting">Place or link<input name="place" maxlength="500" value="${esc(i.place)}"></label>
+    <label class="fld ${i.kind === 'task' && i.place ? '' : 'only-meeting'}">Place or link<input name="place" maxlength="500" value="${esc(i.place)}"></label>
     <label class="fld only-task">Steps, one per line<textarea name="steps" rows="3">${esc(i.steps.map((s) => s.text).join('\n'))}</textarea></label>
     <label class="fld">Notes<textarea name="notes" rows="3" maxlength="5000">${esc(i.notes)}</textarea></label>
     <label class="chk"><input type="checkbox" name="important" ${i.important ? 'checked' : ''}><span>Important</span></label>
@@ -397,13 +399,13 @@ function openFinder() {
 const canExtend = !inExtension && !!navigator.userAgentData?.brands.some((b) => b.brand === 'Chromium') && !navigator.userAgentData.mobile;
 if (location.search === '?newtab') history.replaceState(null, '', location.pathname + location.hash); // sent by version 1.0 of the extension
 function openInstall() {
-  $('#installer').innerHTML = `<form method="dialog"><button class="x shut" type="button" data-act="shut" aria-label="Close">&times;</button><h2>Planmint on every new tab</h2>
-    <p>Add the Chrome extension and your day is there each time you open a tab. It takes about a minute.</p>
+  $('#installer').innerHTML = `<form method="dialog"><button class="x shut" type="button" data-act="shut" aria-label="Close">&times;</button><h2>Planmint for Chrome</h2>
+    <p>Save any page or text as a task, get reminders even when Planmint is closed, and see your day on every new tab. It takes about a minute to add.</p>
     <ol class="how"><li><a class="btn dark" href="planmint-new-tab.zip" download autofocus>Download the extension</a><p>Then unzip it: double-click on a Mac, or right-click and choose Extract All on Windows. Keep the folder, because Chrome runs the extension from it.</p></li>
     <li>Click <button type="button" class="tag mono" data-act="copyExt" title="Copy">chrome://extensions</button> to copy it, then paste it into the address bar and press Enter.</li>
     <li>Turn on <b>Developer mode</b>, at the top right.</li>
     <li>Click <b>Load unpacked</b> and choose the unzipped folder.</li>
-    <li>Open a new tab. If Chrome asks about the change, choose <b>Keep it</b>.</li></ol>
+    <li>Open a new tab. If Chrome asks about the change, choose <b>Keep it</b>. Then pin Planmint from the puzzle-piece button, so it is always one click away.</li></ol>
     <p class="muted">It works offline and shares your Planmint sign-in. It cannot see the other sites you visit. To stop using it, remove it on the same page.</p></form>`;
   $('#installer').showModal();
 }
@@ -414,7 +416,7 @@ function openName() {
 }
 function menu(open) {
   const m = $('#menu'); m.hidden = !open; $('#menuBtn').setAttribute('aria-expanded', open);
-  if (open) m.innerHTML = `<button data-act="name">Your name: ${esc(state.me.name || 'not set')}</button>${canExtend ? '<button data-act="install">Show on every new tab</button>' : ''}<button data-act="remind">Meeting reminders: ${state.remind ? 'on' : 'off'}</button><button data-act="ics">Export to calendar (.ics)</button><button data-act="backup">Export backup</button><button data-act="restore">Import backup</button><p>Sign in to use the same plans on every device. Without an account they stay in this browser. Reminders appear 10 minutes before, while this page is open. <a href="https://planmint.vercel.app/privacy.html" target="_blank" rel="noopener">Privacy</a></p>`;
+  if (open) m.innerHTML = `<button data-act="name">Your name: ${esc(state.me.name || 'not set')}</button>${canExtend ? '<button data-act="install">Get the Chrome extension</button>' : ''}<button data-act="remind">${inExtension ? 'Reminders' : 'Meeting reminders'}: ${state.remind ? 'on' : 'off'}</button><button data-act="ics">Export to calendar (.ics)</button><button data-act="backup">Export backup</button><button data-act="restore">Import backup</button><p>Sign in to use the same plans on every device. Without an account they stay in this browser. Reminders appear 10 minutes before, ${inExtension ? 'even when Planmint is closed' : 'while this page is open'}. <a href="https://planmint.vercel.app/privacy.html" target="_blank" rel="noopener">Privacy</a></p>`;
 }
 function download(name, text, type) {
   const u = URL.createObjectURL(new Blob([text], { type })), a = Object.assign(document.createElement('a'), { href: u, download: name });
@@ -457,9 +459,9 @@ const ACT = {
   name: () => { menu(false); openName(); }, search: openFinder, account: () => { menu(false); account.open(); }, menu: () => menu($('#menu').hidden),
   remind: async () => {
     menu(false);
-    if (!state.remind && 'Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
+    if (!inExtension && !state.remind && 'Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
     state.remind = !state.remind; save();
-    const ok = 'Notification' in window && Notification.permission === 'granted';
+    const ok = inExtension || 'Notification' in window && Notification.permission === 'granted';
     toast(!state.remind ? 'Reminders off' : ok ? 'Reminders on' : 'Reminders on, inside this page only. Allow notifications in your browser to get them elsewhere.');
   },
   ics: () => { menu(false); download('planmint.ics', L.toICS(state.items), 'text/calendar'); toast('Calendar file exported'); },
@@ -556,7 +558,7 @@ function setDoc(doc) { // plans arriving from the account
 account = createAccount({
   esc, toast, setDoc, getState: () => state, storageOk: () => !saveFailed,
   reload: () => { let raw = null; try { raw = localStorage.getItem(KEY); } catch { /* blocked */ } if (raw !== null) state = load(); },
-  clearDevice: () => { state = L.cleanState({}); focus = null; saveFocus(); undoFn = null; $('#toast').classList.remove('on'); save(); render(); },
+  clearDevice: () => { state = { ...L.cleanState({}), remind: state.remind }; focus = null; saveFocus(); undoFn = null; $('#toast').classList.remove('on'); save(); render(); },
 });
 
 /* ---------- clock ---------- */
@@ -564,7 +566,7 @@ const told = new Set(); let minute = new Date().getMinutes();
 setInterval(() => {
   const now = new Date(); tickTimer(now);
   if (now.getMinutes() === minute) return; minute = now.getMinutes();
-  if (state.remind) {
+  if (state.remind && !inExtension) {
     const n = L.nextMeeting(state.items, now);
     if (n) { const left = toDate(n.ds, n.item.time) - now, k = n.item.id + n.ds + n.item.time; if (left <= 6e5 && !told.has(k)) { told.add(k); notify(`Starts in ${Math.ceil(left / 6e4)} min`, n.item.title); } }
   }
@@ -575,3 +577,5 @@ window.addEventListener('storage', (e) => { if (e.key === KEY && e.newValue) { s
 window.addEventListener('focus', refresh); // the device may have changed time zone
 window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (VIEWS.some((x) => x[0] === v) && v !== view) { view = v; render(); } });
 render();
+mirror(state, focus);
+inbox((items) => { state = load(); state.items.push(...items.filter((n) => !state.items.some((i) => i.id === n.id))); save(); refresh(); return !saveFailed; });
