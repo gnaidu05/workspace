@@ -92,7 +92,7 @@ const glyph = (k) => `<svg class="glyph g-${k}" viewBox="0 0 24 24" aria-hidden=
 
 /* ---------- header ---------- */
 // Slots are placed by hand so the picture is composed at any count, not random.
-const SLOTS = [[415, 190, 84], [560, 108, 96], [345, 145, 60], [690, 212, 90], [470, 75, 66], [365, 292, 74], [640, 98, 70], [540, 215, 70], [395, 24, 44], [300, 212, 50], [700, 70, 44], [250, 34, 44]];
+const SLOTS = [[425, 178, 84], [478, 94, 78], [345, 120, 58], [690, 212, 90], [395, 40, 44], [365, 292, 74], [640, 98, 70], [540, 215, 70], [560, 30, 60], [300, 212, 50], [700, 70, 44], [250, 34, 44]];
 const hash = (s) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 function shape(id, col, n, isNew) {
   const [x, y, s] = SLOTS[n];
@@ -126,6 +126,8 @@ function headerHTML(now) {
     <div class="step">${unit ? `<button class="btn small" data-act="move" data-n="-1" data-f="prev" aria-label="Previous ${unit}">Back</button>
     <button class="btn small" data-act="move" data-n="1" data-f="next" aria-label="Next ${unit}">Next</button>` : ''}
     ${away ? '<button class="btn small yellow" data-act="today" data-f="today">Go to today</button>' : ''}${sub ? `<span class="muted">${sub}</span>` : ''}<span class="muted" title="Times are shown in this device&#39;s time zone, ${esc(zone())}">${clock(fromMin(now.getHours() * 60 + now.getMinutes()))} ${esc(zoneName(zone(), +now))}</span></div>`;
+  const [text, who, from] = pickFor(QUOTES, t);
+  $('#quote').innerHTML = `<blockquote>${esc(text)}</blockquote><figcaption><b>${esc(who)}</b>${from ? `, ${esc(from)}` : ''}</figcaption>`;
   const day = view === 'day' ? cursor : t, done = doneOnDay(day, now);
   const dots = (x, y) => Array.from({ length: 24 }, (_, i) => `<circle cx="${x + (i % 6) * 20}" cy="${y + Math.floor(i / 6) * 20}" r="4"/>`).join('');
   $('#art').innerHTML = `<svg viewBox="0 0 720 300" preserveAspectRatio="xMaxYMax slice" role="img" aria-label="${done.length} finished ${day === t ? 'today' : 'that day'}, one shape for each">
@@ -213,10 +215,6 @@ function rail(now) {
     }).join('')}</ul>`).join('') || '<p class="muted">No meetings in the next 7 days.</p>'}
     <button class="btn small" data-act="newMeeting" data-f="nm">New meeting</button></aside>`;
 }
-function quote(ds) {
-  const [text, who, from] = pickFor(QUOTES, ds);
-  return `<figure class="quote" aria-label="Quote of the day"><blockquote>${esc(text)}</blockquote><figcaption><b>${esc(who)}</b>${from ? `, ${esc(from)}` : ''}</figcaption></figure>`;
-}
 function dayView(now) {
   const t = today(), isToday = cursor === t, order = { ongoing: 0, pending: 1, done: 2 };
   const list = local().filter((i) => i.kind === 'task' && (i.date === cursor || (isToday && (i.status === 'ongoing' || L.isOverdue(i, t) || (i.status === 'done' && i.doneOn === t)))))
@@ -238,7 +236,7 @@ function dayView(now) {
       <section class="panel"><h2>Goals this week</h2><ul class="goals">${goals.map((g) => `<li><label><input type="checkbox" data-act="goal" data-id="${g.id}" data-f="g-${g.id}" ${g.done ? 'checked' : ''}><span>${esc(g.text)}</span></label><button class="x" data-act="delGoal" data-id="${g.id}" aria-label="Remove ${esc(g.text)}">&times;</button></li>`).join('') || '<li class="muted">Pick one to three things that matter most.</li>'}</ul>
         <form data-form="goal" class="mini"><input name="v" data-f="ng" maxlength="200" aria-label="New goal" placeholder="New goal" required><button class="btn small">Add</button></form></section>
       <section class="panel wide"><h2><label for="note">Notes for ${relDay(cursor).toLowerCase() === 'today' ? 'today' : relDay(cursor)}</label></h2><textarea id="note" data-ds="${cursor}" rows="4" maxlength="20000" placeholder="Anything you want to remember">${esc(state.notes[cursor] || '')}</textarea></section>
-    </div></div><div class="side">${quote(t)}${rail(now)}</div></div>`;
+    </div></div>${rail(now)}</div>`;
 }
 
 /* ---------- week ---------- */
