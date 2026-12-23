@@ -16,6 +16,7 @@ No build step. Without an account, plans stay in the visitor's browser (`localSt
 - `bridge.mjs`: passes plans between the pages and the extension's background worker. Does nothing on the website.
 - `account-ui.mjs`: sign-in screens and background sync.
 - `server/account.mjs`, `api/[action].mjs`: accounts, sessions and sync. Tables are created on first use.
+- `server/widget.mjs`, `api/widget/[key].mjs`: read-only JSON of one account's upcoming meetings and open tasks. Needs `WIDGET_KEY` (32 characters or more) and `WIDGET_USER_ID`; replace the key and redeploy to cut off an old address.
 - `styles.css`, `index.html`, `icon.svg`, `fonts/` (Bricolage Grotesque, DM Sans, Space Mono; all SIL Open Font License).
 
 Run it with `npm install`, then `node test/dev-server.mjs` (uses a throwaway in-memory Postgres). Test with `npm test`.
