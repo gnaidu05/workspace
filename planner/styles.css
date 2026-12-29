@@ -336,6 +336,20 @@ body.athome>:is(.top,main){display:none}
 #home.night #hLinks>:hover{background:#ffffff26}
 #home.night :focus-visible{outline-color:var(--yellow)}
 #home.night #hs{background-color:#ffffffe0}
+#tour{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;overflow:hidden}
+#tour::backdrop{background:none}
+#tour .spot{position:absolute;border:4px solid var(--yellow);border-radius:20px;box-shadow:0 0 0 3px var(--ink),0 0 0 200vmax rgb(27 21 48/.62);transition:left .25s,top .25s,width .25s,height .25s;pointer-events:none}
+#tour .spot.none{left:50%;top:50%;width:0;height:0;border:0;transition:none}
+#tour .tip{position:absolute;width:min(430px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:18px 20px;background:var(--white);border:3px solid var(--ink);border-radius:22px;font-size:18px;line-height:1.45}
+#tour .who{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+#tour .pal{width:60px;height:60px}
+#tour h2{padding:0;margin-bottom:6px;outline:0}
+#tour ol{margin:10px 0 0;padding-left:26px}
+#tour li{padding:2px 0 2px 2px}
+#tour li::marker{font-weight:800}
+#tour .acts{display:flex;gap:8px;margin-top:16px}
+#tour .acts span{flex:1}
+@media (prefers-reduced-motion:reduce){#tour .spot{transition:none}}
 #hTools{display:flex;gap:8px;position:absolute;left:28px;bottom:28px}
 @media (max-width:1180px){#hTools{position:static;justify-content:center;margin-top:12px}}
 #backdrop h3{margin:14px 0 8px;font:700 17px Bricolage,sans-serif}

@@ -22,6 +22,7 @@ A CALM NEW TAB
 • Or choose your favourite landscape and colour, and keep it
 • Shortcuts to your favourite sites, and search with the search engine you already use
 • One click to your full planner
+• A friendly walkthrough the first time you open it, in very simple words. Skip it whenever you like
 
 ON ANY PAGE
 • Click the Planmint button to add a task, tick one off or join your next meeting

@@ -101,7 +101,7 @@ test('the name is cleaned and merges between devices', () => {
 });
 test('the packed extension matches its source', () => {
   const root = new URL('../', import.meta.url), zip = readFileSync(new URL('planmint-new-tab.zip', root)); // stored uncompressed, so bytes can be compared
-  const files = ['app.mjs', 'logic.mjs', 'words.mjs', 'home.mjs', 'sounds.mjs', 'bridge.mjs', 'account-ui.mjs', 'styles.css', 'icon.svg', ...['extension', 'fonts'].flatMap((d) => readdirSync(new URL(`${d}/`, root)).map((f) => `${d}/${f}`))];
+  const files = ['app.mjs', 'logic.mjs', 'words.mjs', 'home.mjs', 'sounds.mjs', 'tour.mjs', 'bridge.mjs', 'account-ui.mjs', 'styles.css', 'icon.svg', ...['extension', 'fonts'].flatMap((d) => readdirSync(new URL(`${d}/`, root)).map((f) => `${d}/${f}`))];
   for (const f of files) assert.ok(zip.includes(readFileSync(new URL(f, root))), `${f} changed: run test/pack-extension.py`);
 });
 test('saving from a web page', () => {

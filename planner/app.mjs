@@ -3,6 +3,7 @@ import { createAccount } from './account-ui.mjs';
 import { inExtension, inbox, mirror } from './bridge.mjs';
 import { createHome } from './home.mjs';
 import { SOUNDS, createPlayer, readSound, writeSound } from './sounds.mjs';
+import { createTour, seen } from './tour.mjs';
 import { MANTRAS, QUOTES, pickFor } from './words.mjs';
 const { AREAS, REPEATS, ymd, toDate, addDays, toMin, fromMin } = L;
 
@@ -25,10 +26,11 @@ const link = (p) => (/^https?:\/\/\S+$/i.test(p) ? p : '');
 
 /* ---------- saved state ---------- */
 const KEY = 'shapeday.v1'; // the planner's first name; renaming this would hide everyone's saved plans
-let state, account = null, saveFailed = false;
+let state, account = null, saveFailed = false, firstTime = false;
 function load() {
   let raw = null;
   try { raw = localStorage.getItem(KEY); } catch { /* storage blocked */ }
+  if (raw === null) firstTime = true;
   if (raw === null) return { ...stamp(samples()), remind: inExtension };
   try { return stamp(L.cleanState(JSON.parse(raw))); } catch {
     // Keep the unreadable copy so starting fresh does not destroy it.
@@ -424,7 +426,7 @@ function openName() {
 }
 function menu(open) {
   const m = $('#menu'); m.hidden = !open; $('#menuBtn').setAttribute('aria-expanded', open);
-  if (open) m.innerHTML = `<button data-act="home">Start screen</button><button data-act="name">Your name: ${esc(state.me.name || 'not set')}</button>${canExtend ? '<button data-act="install">Get the Chrome extension</button>' : ''}<button data-act="remind">${inExtension ? 'Reminders' : 'Meeting reminders'}: ${state.remind ? 'on' : 'off'}</button><button data-act="sounds">Focus sounds</button><button data-act="ics">Export to calendar (.ics)</button><button data-act="backup">Export backup</button><button data-act="restore">Import backup</button><p>Sign in to use the same plans on every device. Without an account they stay in this browser. Reminders appear 10 minutes before, ${inExtension ? 'even when Planmint is closed' : 'while this page is open'}. <a href="https://planmint.vercel.app/privacy.html" target="_blank" rel="noopener">Privacy</a></p>`;
+  if (open) m.innerHTML = `<button data-act="home">Start screen</button><button data-act="name">Your name: ${esc(state.me.name || 'not set')}</button>${canExtend ? '<button data-act="install">Get the Chrome extension</button>' : ''}<button data-act="remind">${inExtension ? 'Reminders' : 'Meeting reminders'}: ${state.remind ? 'on' : 'off'}</button><button data-act="sounds">Focus sounds</button><button data-act="tour">Show me around</button><button data-act="ics">Export to calendar (.ics)</button><button data-act="backup">Export backup</button><button data-act="restore">Import backup</button><p>Sign in to use the same plans on every device. Without an account they stay in this browser. Reminders appear 10 minutes before, ${inExtension ? 'even when Planmint is closed' : 'while this page is open'}. <a href="https://planmint.vercel.app/privacy.html" target="_blank" rel="noopener">Privacy</a></p>`;
 }
 function download(name, text, type) {
   const u = URL.createObjectURL(new Blob([text], { type })), a = Object.assign(document.createElement('a'), { href: u, download: name });
@@ -462,7 +464,7 @@ const ACT = {
   focusStop: () => { focus = null; saveFocus(); render(); },
   clearSamples: () => change(() => { for (const k of ['items', 'habits', 'goals']) state[k] = state[k].filter((x) => !x.sample); }, 'Samples cleared'),
   undo: () => { const f = undoFn; undoFn = null; f?.(); },
-  install: () => { menu(false); openInstall(); },
+  install: () => { menu(false); openInstall(); }, tour: () => { menu(false); tour.open(); },
   copyExt: (d, el) => navigator.clipboard.writeText('chrome://extensions').then(() => { el.textContent = 'Copied'; setTimeout(() => { el.textContent = 'chrome://extensions'; }, 1500); }, () => getSelection().selectAllChildren(el)),
   links: () => home.editLinks(), backdrop: () => home.pickBackdrop(), sounds: () => { menu(false); openSounds(); }, home: () => { menu(false); go('home'); }, planner: () => go('day', today()),
   name: () => { menu(false); openName(); }, search: openFinder, account: () => { menu(false); account.open(); }, menu: () => menu($('#menu').hidden),
@@ -605,6 +607,13 @@ const home = createHome({
   begin: (id) => { state.items = L.setStatus(state.items, id, 'ongoing', today()); commit(); },
 });
 
+/* ---------- walkthrough ---------- */
+const tour = createTour({
+  box: $('#tour'), go: (v) => go(v, today()), getView: () => view,
+  facts: () => ({ canSignIn: !$('#acctBtn').hidden, hasSample: [...state.items, ...state.habits, ...state.goals].some((x) => x.sample) }),
+  onClose: (done) => { if (done) $(view === 'home' ? '#hq' : '#q')?.focus({ preventScroll: true }); else toast('To see this again, open the planner, press Menu, then Show me around.'); },
+});
+
 /* ---------- clock ---------- */
 const told = new Set(); let minute = new Date().getMinutes();
 setInterval(() => {
@@ -621,5 +630,6 @@ window.addEventListener('storage', (e) => { if (e.key === KEY && e.newValue) { s
 window.addEventListener('focus', refresh); // the device may have changed time zone
 window.addEventListener('hashchange', () => { const v = fromHash(); if (v !== view) { view = v; render(); } });
 render();
+if (firstTime && !seen()) tour.open();
 mirror(state, focus); hum();
 inbox((items) => { state = load(); state.items.push(...items.filter((n) => !state.items.some((i) => i.id === n.id))); save(); refresh(); return !saveFailed; });
